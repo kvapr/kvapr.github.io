@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tmux sessions that survive a reboot</title>
+<style>
+  /* Layout: the site's single 720px reading column; tables, code and the figure scroll inside their own boxes. */
+  :root {
+    --bg: #ffffff; --fg: #1a1d23; --muted: #5a6270; --accent: #0b6e4f;
+    --qc: #3253dc; --border: #d8dde4; --loss: #b5382e;
+    --code-bg: #f3f5f8; --surface: #ffffff; --surface-2: #f3f5f8;
+    --sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1216; --fg: #e6e9ee; --muted: #9aa4b2; --accent: #4dd2a5;
+      --qc: #8fa6ff; --border: #2a323c; --loss: #ea7d71;
+      --code-bg: #161b22; --surface: #141920; --surface-2: #1a2028;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1216; --fg: #e6e9ee; --muted: #9aa4b2; --accent: #4dd2a5;
+    --qc: #8fa6ff; --border: #2a323c; --loss: #ea7d71;
+    --code-bg: #161b22; --surface: #141920; --surface-2: #1a2028;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.65 var(--sans); }
+  main {
+    max-width: 720px; margin: 0 auto;
+    padding-block: 2.5rem 4rem;
+    padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+  }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 .25rem; text-wrap: balance; }
+  h2 { font-size: 1.25rem; margin: 2.2rem 0 .6rem; padding-top: .9rem; border-top: 1px solid var(--border); text-wrap: balance; }
+  h3 { font-size: 1.05rem; margin: 1.8rem 0 .4rem; }
+  .home { margin: 0 0 1.5rem; }
+  .home a { color: var(--muted); text-decoration: none; font-size: .9rem; }
+  .home a:hover { text-decoration: underline; }
+  .subtitle { color: var(--muted); margin: 0 0 1.25rem; }
+  p { margin: .8rem 0; }
+  a { color: var(--qc); }
+  a:focus-visible { outline: 2px solid var(--qc); outline-offset: 2px; border-radius: 2px; }
+  ul, ol { padding-left: 1.4rem; }
+  li { margin: .35rem 0; }
+  code { font-family: var(--mono); font-size: .88em; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+  p code, li code, td code { background: var(--code-bg); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: .8rem 1rem; overflow-x: auto;
+        font-family: var(--mono); font-size: .82rem; line-height: 1.5; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+  pre code { font-size: 1em; background: none; padding: 0; }
+  pre .c { color: var(--muted); }
+  kbd { font-family: var(--mono); font-size: .82em; padding: .05em .4em; border: 1px solid var(--border);
+        border-bottom-width: 2px; border-radius: 4px; background: var(--surface-2); white-space: nowrap; }
+  .tablewrap { overflow-x: auto; margin: 1rem 0 1.25rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font: 500 .76rem/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase;
+       color: var(--muted); padding: .45rem .75rem .45rem 0; border-bottom: 1px solid var(--fg); white-space: nowrap; }
+  tbody td { vertical-align: top; padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child td { border-bottom: 1px solid var(--fg); }
+  th:last-child, td:last-child { padding-right: 0; }
+  td.n, th.n { text-align: right; font-family: var(--mono); font-size: .92em; }
+  td.name { font-weight: 600; white-space: nowrap; }
+  .yes { color: var(--accent); font-weight: 600; }
+  .no { color: var(--loss); font-weight: 600; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: 1.2rem 0; }
+  .kv div { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: .7rem .8rem; min-width: 0; }
+  .kv b { display: block; font: 600 1.2rem/1.15 var(--mono); }
+  .kv span { font-size: .82rem; color: var(--muted); display: block; margin-top: .3rem; line-height: 1.4; }
+  .note { border-left: 3px solid var(--accent); background: var(--surface-2); padding: .8rem 1rem;
+          border-radius: 0 8px 8px 0; font-size: .95rem; margin: 1.4rem 0; }
+  .note p { margin: .4rem 0; }
+  figure { margin: 1.5rem 0; padding: .75rem .75rem .5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  .figscroll { overflow-x: auto; }
+  figure svg { width: 100%; min-width: 520px; height: auto; display: block; color: var(--fg); }
+  figcaption { font-size: .88rem; color: var(--muted); margin-top: .6rem; line-height: 1.5; }
+  figcaption .figno { font-weight: 600; color: var(--fg); }
+  svg text { font-size: 12.5px; fill: currentColor; font-family: var(--sans); }
+  svg text.b { font-weight: 600; }
+  svg text.s { fill: var(--muted); font-size: 11.5px; }
+  svg text.mono { font-family: var(--mono); font-size: 11px; }
+  svg text.tag { fill: var(--accent); font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; }
+  svg .lane { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
+  svg .inner { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+  svg .box { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
+  svg .pane { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+  svg .disk { fill: var(--surface-2); stroke: var(--accent); stroke-width: 1.5; }
+  svg .flow { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  svg .head { fill: currentColor; stroke: none; }
+  footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<p class="home"><a href="https://kvapr.github.io/">&#8592; home</a></p>
+
+<h1>tmux sessions that survive a reboot</h1>
+<p class="subtitle">One morning <code>tmux attach</code> answered <code>no sessions</code>. The machine had restarted at 07:25 with no shutdown on record. How I confirmed what happened, why tmux cannot survive it on its own, and the two plugins that now save my layout every 15 minutes: what each one does, whether to trust them, and how I installed and tested them. November 2026.</p>
+
+<div class="kv">
+  <div><b>0</b><span>shutdown records between the last two boots; a clean reboot writes one</span></div>
+  <div><b>~90 s</b><span>from the old boot's last log line to the new boot's first</span></div>
+  <div><b>15 min</b><span>the most layout I can lose now, with continuum saving on a timer</span></div>
+  <div><b>0</b><span>network calls in either plugin; saves stay in one folder in your home directory</span></div>
+</div>
+
+<h2>What happened</h2>
+
+<p>I keep a long-lived tmux session on an always-on Linux box and attach to it from wherever I am. This morning:</p>
+
+<pre><code>$ tmux attach -t work
+no sessions</code></pre>
+
+<p>tmux holds sessions in memory, so "no sessions" after a quiet night usually means the machine restarted. Three commands settle it:</p>
+
+<pre><code>$ uptime -s
+2026-11-12 07:25:22
+
+$ last -x reboot shutdown | head -3
+reboot   system boot  6.17.0-…  Thu Nov 12 07:25   still running
+reboot   system boot  6.17.0-…  Mon Apr 20 07:35   still running
+shutdown system down  6.17.0-…  Mon Apr  6 13:56 - 07:35  (13+17:38)
+
+$ journalctl --list-boots | tail -2
+ -1 d6df…  Mon 2026-04-20 07:35:24 CDT  Thu 2026-11-12 07:23:51 CST
+  0 19d8…  Thu 2026-11-12 07:25:32 CST  Thu 2026-11-12 10:40:42 CST</code></pre>
+
+<p>The machine had been up since April 20, about seven months. Two things say the restart was not a normal one. <code>last -x</code> shows two <code>reboot</code> entries with no <code>shutdown</code> entry between them, which is why the April boot still reads "still running": nothing recorded its end. And the previous boot's journal (<code>journalctl -b -1 -n 50</code>) stops at 07:23:51 on a network daemon's once-a-minute status line. A clean shutdown leaves a page of services stopping. This one left nothing.</p>
+
+<p>I also ruled out the usual suspects inside the machine. The kernel log for the hours before (<code>journalctl -b -1 -k -p warning</code>) was empty. The sysstat history (<code>sar -r</code>, <code>sar -q</code>) showed memory steady at 30% and load around 1.2, so no runaway job and no out-of-memory killer. There was no crash record in <code>/var/lib/systemd/pstore</code>. A hung kernel usually stays hung; this machine was back 90 seconds later. That leaves a power blip or someone pressing the button.</p>
+
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Signal</th><th>Clean reboot</th><th>Power loss or reset</th><th>Kernel panic</th></tr></thead>
+  <tbody>
+    <tr><td><code>shutdown</code> entry in <code>last -x</code></td><td class="yes">yes</td><td class="no">no</td><td class="no">no</td></tr>
+    <tr><td>How the old boot's journal ends</td><td>services stopping, in order</td><td>mid-stream, on a routine line</td><td>mid-stream; the panic text rarely reaches disk</td></tr>
+    <tr><td>Gap to the next boot</td><td>boot time</td><td>outage plus boot time</td><td>until a watchdog or a person resets it</td></tr>
+    <tr><td>Record in pstore</td><td>no</td><td>no</td><td>often, if pstore is configured</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Why tmux cannot survive this on its own</h2>
+
+<p>The first <code>tmux</code> command you run starts a server process in the background. Every session, window and pane lives inside that server, and the shell in each pane is its child process. The terminal you look at is only a client, and it talks to the server through a Unix socket under <code>/tmp/tmux-UID/</code>. That split is why tmux is useful: close the terminal or lose the SSH connection and only the client dies, and the server keeps your shells running until you attach again.</p>
+
+<p>It is also the limit. Everything is in the server's memory, and nothing is written to disk. When the server process ends, every session ends with it.</p>
+
+<figure>
+<div class="figscroll">
+<svg viewBox="0 0 680 330" role="img" aria-label="Two clients, a terminal and an SSH connection, connect through a Unix socket to the tmux server. The server holds session work in memory, with window 0 running vim and bash and window 1 running make test. Resurrect saves a description of the server to a file on disk, either on prefix Ctrl-s or every 15 minutes through continuum, and restore rebuilds the layout from the newest file.">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path class="head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <text class="tag" x="10" y="30">CLIENTS</text>
+  <rect class="box" x="10" y="42" width="150" height="48" rx="6"/>
+  <text class="b" x="85" y="62" text-anchor="middle">Your terminal</text>
+  <text class="s" x="85" y="79" text-anchor="middle">tmux attach</text>
+  <rect class="box" x="10" y="112" width="150" height="48" rx="6"/>
+  <text class="b" x="85" y="132" text-anchor="middle">SSH from a laptop</text>
+  <text class="s" x="85" y="149" text-anchor="middle">tmux attach</text>
+
+  <rect class="box" x="190" y="70" width="124" height="64" rx="6"/>
+  <text class="b" x="252" y="92" text-anchor="middle">Unix socket</text>
+  <text class="mono" x="252" y="110" text-anchor="middle">/tmp/tmux-UID/</text>
+  <text class="mono" x="252" y="125" text-anchor="middle">default</text>
+
+  <path class="flow" d="M160 66 L188 91" marker-end="url(#ah)"/>
+  <path class="flow" d="M160 136 L188 113" marker-end="url(#ah)"/>
+  <path class="flow" d="M314 102 L343 102" marker-end="url(#ah)"/>
+
+  <rect class="lane" x="345" y="14" width="325" height="176" rx="10"/>
+  <text class="tag" x="360" y="34">TMUX SERVER · IN RAM</text>
+  <rect class="inner" x="358" y="44" width="299" height="134" rx="8"/>
+  <text class="b" x="372" y="64">session: work</text>
+  <rect class="box" x="370" y="76" width="140" height="90" rx="6"/>
+  <text class="s" x="440" y="94" text-anchor="middle">window 0</text>
+  <rect class="pane" x="380" y="104" width="58" height="50" rx="4"/>
+  <text class="mono" x="409" y="133" text-anchor="middle">vim</text>
+  <rect class="pane" x="444" y="104" width="56" height="50" rx="4"/>
+  <text class="mono" x="472" y="133" text-anchor="middle">bash</text>
+  <rect class="box" x="518" y="76" width="128" height="90" rx="6"/>
+  <text class="s" x="582" y="94" text-anchor="middle">window 1</text>
+  <rect class="pane" x="528" y="104" width="108" height="50" rx="4"/>
+  <text class="mono" x="582" y="133" text-anchor="middle">make test</text>
+
+  <path class="flow" d="M400 192 L400 243" marker-end="url(#ah)"/>
+  <text class="b" x="390" y="212" text-anchor="end">save: prefix Ctrl-s</text>
+  <text class="s" x="390" y="228" text-anchor="end">or continuum, every 15 min</text>
+  <path class="flow" d="M620 246 L620 195" marker-end="url(#ah)"/>
+  <text class="b" x="610" y="212" text-anchor="end">restore: prefix Ctrl-r</text>
+  <text class="s" x="610" y="228" text-anchor="end">rebuilds the layout</text>
+
+  <rect class="disk" x="10" y="246" width="660" height="74" rx="8"/>
+  <text class="tag" x="26" y="266">ON DISK · SURVIVES A REBOOT</text>
+  <text class="mono" x="26" y="286">~/.local/share/tmux/resurrect/tmux_resurrect_&lt;time&gt;.txt</text>
+  <text class="s" x="26" y="304">one plain-text file per save; last points at the newest; old ones expire after 30 days</text>
+</svg>
+</div>
+<figcaption><span class="figno">Figure 1.</span> Clients reach the server through a socket; the server holds everything in memory. Resurrect writes a description of the server's layout to disk, and restore rebuilds the layout from the newest file. The panes come back as fresh shells in their old directories. <code>vim</code> is restarted because it is on resurrect's default list; <code>make test</code> is not.</figcaption>
+</figure>
+
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Event</th><th>tmux server</th><th>Your sessions</th></tr></thead>
+  <tbody>
+    <tr><td>Close the terminal, SSH drops, detach with <kbd>prefix</kbd> <kbd>d</kbd></td><td class="yes">keeps running</td><td>intact; <code>tmux attach</code></td></tr>
+    <tr><td>The last pane of the last session exits</td><td class="no">exits</td><td>gone</td></tr>
+    <tr><td><code>tmux kill-server</code>, or the out-of-memory killer picks the server</td><td class="no">killed</td><td>gone</td></tr>
+    <tr><td>Reboot, power loss, kernel panic</td><td class="no">gone</td><td>gone</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The last three rows are what the plugins below are for.</p>
+
+<h2>Two plugins, two jobs</h2>
+
+<h3>tmux-resurrect saves and restores</h3>
+
+<p><a href="https://github.com/tmux-plugins/tmux-resurrect">tmux-resurrect</a> writes a description of the running server to a text file, and rebuilds the server from that file later. Saving takes <kbd>prefix</kbd> <kbd>Ctrl-s</kbd>; restoring takes <kbd>prefix</kbd> <kbd>Ctrl-r</kbd>. It records:</p>
+
+<ul>
+<li>every session, window and pane, and their order</li>
+<li>the working directory of each pane</li>
+<li>the exact pane layout of each window, including zoomed panes</li>
+<li>which session, window and pane were active</li>
+<li>the program running in each pane, with its arguments</li>
+</ul>
+
+<p>On restore it starts a fresh shell in each pane's directory. It restarts the saved program only if it is on a short list: <code>vi vim view nvim emacs man less more tail top htop irssi weechat mutt</code>. Restore does not duplicate panes or windows that already exist. The one exception is a server that holds a single pane, which is what you have right after <code>tmux</code> starts: that pane is replaced.</p>
+
+<p>The save file is plain tab-separated text, one line per pane, one per window and a final state line. A sample with placeholder names:</p>
+
+<pre><code>pane    work  0  1  :*  0  myhost  :/home/me/projects  1  bash  :
+window  work  0  :bash  1  :*  b25d,80x24,0,0,0  :
+state   work</code></pre>
+
+<p>You can read it, diff it, or delete one. A save identical to the previous one is discarded, so an idle machine does not pile up copies. Files older than 30 days are deleted, but the newest five are always kept.</p>
+
+<p>What it does not bring back:</p>
+<ul>
+<li><b>Running jobs.</b> A build, a training run or a server in a pane is gone; you get a shell in its directory. Anything that must come back on its own belongs in a systemd service.</li>
+<li><b>Shell state.</b> Environment variables, an activated virtualenv, open SSH connections.</li>
+<li><b>Each pane's bash history.</b> Bash writes history when the shell exits, and a power cut means no shell exits. <code>shopt -s histappend</code> plus <code>PROMPT_COMMAND="history -a; $PROMPT_COMMAND"</code> in <code>~/.bashrc</code> writes each command as you run it.</li>
+<li><b>Screen contents.</b> Possible with an option, off by default; see the caveats below.</li>
+</ul>
+
+<h3>tmux-continuum runs the save on a timer</h3>
+
+<p><a href="https://github.com/tmux-plugins/tmux-continuum">tmux-continuum</a> has no save or restore code of its own. It calls resurrect's save script every 15 minutes, and it can optionally call resurrect's restore when a tmux server starts. Without it, resurrect saves only when you remember to press <kbd>Ctrl-s</kbd>, and a reboot nobody warned you about is exactly the case where you forgot.</p>
+
+<p>The timer is unusual. Continuum adds <code>#(…/continuum_save.sh)</code> to the front of the <code>status-right</code> option. tmux runs that command every time it redraws the status bar, every 15 seconds by default. The script checks whether 15 minutes have passed since the last save, takes a lock, and runs resurrect's save in the background. That design has consequences, covered in the caveats.</p>
+
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Installed</th><th>Works?</th><th>Catch</th></tr></thead>
+  <tbody>
+    <tr><td class="name">resurrect alone</td><td class="yes">yes</td><td>Saves only when you press <kbd>Ctrl-s</kbd>. Anything after the last manual save is lost.</td></tr>
+    <tr><td class="name">resurrect + continuum</td><td class="yes">yes</td><td>Saves on its own. A power cut costs at most about 15 minutes of layout changes.</td></tr>
+    <tr><td class="name">continuum alone</td><td class="no">no</td><td>It has nothing to call.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Who makes them, and whether to trust them</h2>
+
+<p>Neither plugin comes from the tmux project, which lives at <a href="https://github.com/tmux/tmux">github.com/tmux/tmux</a>. Both belong to <a href="https://github.com/tmux-plugins">tmux-plugins</a>, a community organization started by Bruno Sutic, who also wrote the plugin manager TPM and is resurrect's main contributor.</p>
+
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Repository</th><th class="n">Stars</th><th>License</th><th>Latest commit</th><th class="n">Lines of bash</th></tr></thead>
+  <tbody>
+    <tr><td class="name">tmux-resurrect</td><td class="n">13.1k</td><td>MIT</td><td><code>cff343c</code>, 2023-03-06</td><td class="n">1,487</td></tr>
+    <tr><td class="name">tmux-continuum</td><td class="n">4.1k</td><td>MIT</td><td><code>0698e8f</code>, 2024-01-20</td><td class="n">790</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>They are widely used, small and readable, and quiet: resurrect's last commit is from March 2023 and continuum's from January 2024. Both still work on tmux 3.4. Quiet is fine for a finished bash script, but it means a new bug may wait a long time for a fix.</p>
+
+<p>Popularity is not a review, so I read them. Both plugins are bash and nothing else, and the review that matters fits in two greps (shown in the setup below). What it found:</p>
+
+<ul>
+<li><b>No network access</b> of any kind: no <code>curl</code>, <code>wget</code>, <code>ssh</code>, <code>nc</code> or <code>/dev/tcp</code>. Both run entirely on the machine. The only time GitHub is involved is when you clone or pull.</li>
+<li><b>No privilege escalation or obfuscation</b>: no <code>sudo</code>, no <code>base64</code>, no embedded interpreters.</li>
+<li><b>Three <code>eval</code> calls in resurrect</b>, and each runs a value you set in your own <code>~/.tmux.conf</code>: hook commands and the list of programs to restore. A fourth grep hit is gdb's <code>--eval</code> flag, in a save strategy that is off by default.</li>
+<li><b>Every <code>rm</code> targets the plugin's own files</b>: a duplicate save, saves past 30 days, temporary pane-content files.</li>
+<li><b>Continuum's <code>systemctl</code> calls</b> belong to an optional start-at-boot feature that is off unless you set <code>@continuum-boot 'on'</code>.</li>
+</ul>
+
+<p>What is left to manage is under your control: what you pull in future updates, whether screen contents go to disk, and which programs restore may launch.</p>
+
+<h2>TPM, and why I skipped it</h2>
+
+<p>tmux has no built-in plugin system. <a href="https://github.com/tmux-plugins/tpm">TPM</a>, the Tmux Plugin Manager, adds one: you list plugins in <code>~/.tmux.conf</code> with <code>set -g @plugin 'tmux-plugins/tmux-resurrect'</code>, end the file with <code>run '~/.tmux/plugins/tpm/tpm'</code>, and press <kbd>prefix</kbd> <kbd>I</kbd> to install or <kbd>prefix</kbd> <kbd>U</kbd> to update. Under the hood it is a few bash scripts that <code>git clone</code> and <code>git pull</code> each plugin into <code>~/.tmux/plugins/</code>.</p>
+
+<p>That convenience is also the risk. An update pulls whatever is newest on the branch each plugin tracks, the default branch unless you name another, unreviewed, and runs it the next time tmux starts. A plugin is just a directory with a script in it, so for two plugins a manual clone pinned to a commit is the same amount of work, and nothing changes until I decide to update.</p>
+
+<h2>Setup</h2>
+
+<p>Tested on tmux 3.4 (<code>tmux -V</code>). Resurrect needs tmux 1.9 or newer and bash.</p>
+
+<h3>1. Clone and pin</h3>
+<pre><code>mkdir -p ~/.tmux/plugins
+git clone https://github.com/tmux-plugins/tmux-resurrect ~/.tmux/plugins/tmux-resurrect
+git clone https://github.com/tmux-plugins/tmux-continuum ~/.tmux/plugins/tmux-continuum
+git -C ~/.tmux/plugins/tmux-resurrect checkout cff343cf9e81983d3da0c8562b01616f12e8d548
+git -C ~/.tmux/plugins/tmux-continuum checkout 0698e8f4b17d6454c71bf5212895ec055c578da0</code></pre>
+
+<h3>2. Read before you run</h3>
+<pre><code>cd ~/.tmux/plugins
+<span class="c"># network, privilege, obfuscation: should print nothing</span>
+grep -rnE '\b(curl|wget|nc|ncat|socat|ssh|scp|sudo|base64|openssl|python|perl|crontab)\b|/dev/tcp' \
+  --include='*.sh' --include='*.tmux' --exclude-dir=tests tmux-resurrect tmux-continuum
+<span class="c"># eval, rm, systemctl: read each hit in context</span>
+grep -rnE '\beval\b|\brm\b|systemctl' \
+  --include='*.sh' --include='*.tmux' --exclude-dir=tests tmux-resurrect tmux-continuum</code></pre>
+
+<h3>3. Configure</h3>
+<p>The whole of my <code>~/.tmux.conf</code> for this:</p>
+<pre><code><span class="c"># tmux-resurrect: save/restore sessions across reboots</span>
+<span class="c">#   prefix + Ctrl-s  -&gt; save</span>
+<span class="c">#   prefix + Ctrl-r  -&gt; restore</span>
+run-shell ~/.tmux/plugins/tmux-resurrect/resurrect.tmux
+
+<span class="c"># tmux-continuum: auto-save via resurrect every 15 minutes (runs off the status bar)</span>
+<span class="c"># Keep this LAST: anything that later overwrites status-right silently stops auto-save.</span>
+set -g @continuum-save-interval '15'
+run-shell ~/.tmux/plugins/tmux-continuum/continuum.tmux</code></pre>
+<p>Continuum goes last for the status-bar reason in the comment. It finds resurrect's scripts through options that resurrect sets as it loads, so it does nothing without the first line. Then start tmux, or run <code>tmux source-file ~/.tmux.conf</code> in a running one.</p>
+
+<h3>4. Test without touching your real sessions</h3>
+<p><code>tmux -L</code> starts a separate server on its own socket, and <code>@resurrect-dir</code> sends its saves to a separate folder, so the test cannot overwrite the pointer to your real saves. Run it while no other tmux server is up, because continuum turns auto-save off in a server that starts while another one is running.</p>
+<pre><code>tmux -L rtest -f ~/.tmux.conf new-session -d -s rtest
+tmux -L rtest list-keys | grep resurrect        <span class="c"># C-s and C-r bound to save.sh and restore.sh</span>
+tmux -L rtest show -gv status-right             <span class="c"># starts with #(…/continuum_save.sh)</span>
+tmux -L rtest set -g @resurrect-dir ~/rtest-saves
+tmux -L rtest set -g @continuum-save-last-timestamp 0   <span class="c"># pretend the last save was long ago</span>
+tmux -L rtest run-shell ~/.tmux/plugins/tmux-continuum/scripts/continuum_save.sh
+sleep 3; cat ~/rtest-saves/last                 <span class="c"># one pane line, one window line, one state line</span>
+tmux -L rtest kill-server; rm -rf ~/rtest-saves</code></pre>
+<p>Resetting the timestamp is the trick: continuum deliberately waits one full interval after a server starts before its first save, and setting the last-save time to zero skips that wait.</p>
+
+<h2>After the next unplanned reboot</h2>
+<ol>
+<li>Run <code>tmux</code>. <code>tmux attach</code> has nothing to attach to yet.</li>
+<li>Press <kbd>prefix</kbd> <kbd>Ctrl-r</kbd>. The fresh one-pane session is replaced and the saved ones come back.</li>
+<li>Press <kbd>prefix</kbd> <kbd>s</kbd> and pick your session.</li>
+</ol>
+<p>Or set <code>@continuum-restore 'on'</code> and step 2 happens on its own whenever a tmux server starts. I left it off; one keystroke is cheap and I like to see the restore happen.</p>
+
+<h2>Caveats</h2>
+<ul>
+<li><b>Auto-save rides the status bar.</b> With <code>set -g status off</code>, or a theme loaded after continuum that rewrites <code>status-right</code>, the save command never runs and nothing reports it. Load continuum last, and check now and then that <code>tmux show -gv status-right</code> still contains <code>continuum_save.sh</code>.</li>
+<li><b>One server only.</b> Continuum counts your tmux processes when it loads. If another server is running, it does not set up auto-save in the new one, so saves from two setups cannot overwrite each other.</li>
+<li><b>The first save waits.</b> After a server starts, continuum skips one interval before saving, which leaves time to restore the previous layout before an empty one is saved over it. The older files stay on disk in any case.</li>
+<li><b>Screen contents are secrets on disk.</b> <code>@resurrect-capture-pane-contents 'on'</code> saves each pane's visible text, including any token or password that was on screen. It is off by default and I leave it off.</li>
+<li><b>Restore can launch programs.</b> <code>@resurrect-processes</code> adds commands that restore will start, and <code>':all:'</code> restarts everything it saved. Keep that list short and deliberate.</li>
+</ul>
+
+<h2>Options I left at their defaults</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>@continuum-save-interval</code></td><td><code>15</code></td><td>Minutes between auto-saves. <code>0</code> turns auto-save off.</td></tr>
+    <tr><td><code>@continuum-restore</code></td><td><code>off</code></td><td>Restore the newest save when a tmux server starts.</td></tr>
+    <tr><td><code>@continuum-boot</code></td><td><code>off</code></td><td>Writes a systemd user unit under <code>~/.config/systemd/user/</code> that starts a tmux server. User units start at login, or at boot if lingering is on (<code>loginctl enable-linger</code>).</td></tr>
+    <tr><td><code>@resurrect-capture-pane-contents</code></td><td><code>off</code></td><td>Also save each pane's visible text.</td></tr>
+    <tr><td><code>@resurrect-processes</code></td><td>empty</td><td>Extra programs to restart on restore, on top of the default list.</td></tr>
+    <tr><td><code>@resurrect-dir</code></td><td><code>~/.local/share/tmux/resurrect</code></td><td>Where saves go (<code>~/.tmux/resurrect</code> if that folder already exists).</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>The actual fix</h2>
+<p>The plugins limit the damage of a power cut; they do not prevent one. Seven months of uptime ended because the power flickered or the button was pressed, and the machine came straight back. A small UPS would have kept the tmux server and everything running in it alive. Until then, the worst case is 15 minutes of layout changes and whatever was running in the panes.</p>
+
+<footer>
+<p>Tested on 12 November 2026 on Ubuntu Linux with tmux 3.4, tmux-resurrect at <code>cff343c</code> and tmux-continuum at <code>0698e8f</code>. Star counts and line counts (shell and <code>.tmux</code> files, tests included) are from the same day. Session names, host names and paths on this page are placeholders. Sources: <a href="https://github.com/tmux-plugins/tmux-resurrect">tmux-resurrect</a>, <a href="https://github.com/tmux-plugins/tmux-continuum">tmux-continuum</a>, <a href="https://github.com/tmux-plugins/tpm">TPM</a>, <a href="https://github.com/tmux/tmux">tmux</a>.</p>
+</footer>
+</main>
+</body>
+</html>
