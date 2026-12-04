@@ -41,123 +41,104 @@
   <p class="tagline">Notes and write-ups.</p>
 
   <div class="post">
-    <a class="title" href="posts/nvidia-vs-qualcomm-local-llm/">Local LLM serving: NVIDIA GPUs vs Qualcomm NPUs</a>
-    <p class="date">August 2026</p>
-    <p class="desc">Serving open-weight models offline on the Dragonwing IQ-9075 — toolchains, limits, and deep dives: the AI Hub quantization pipeline, Genie configs, QNN context binaries, self speculative decoding, and GenieX.</p>
+    <a class="title" href="posts/choosing-an-agent-harness/">Choosing an agent harness: Messages API or Agent SDK</a>
+    <p class="date">December 2026</p>
+    <p class="desc">A reference for building around a model: write the agent loop yourself on the Messages API, or hand the work to the Agent SDK. The wire formats, running open models with and without internet, seven questions that decide it, a worked case of an embedded assistant, and a scenario for an autonomous network operations platform.</p>
   </div>
-
-  <div class="post">
-    <a class="title" href="posts/context-window-8k/">On-device LLMs: the context window is the spec to watch</a>
-    <p class="date">August 2026</p>
-    <p class="desc">Running an agent on a 4K compile-time window: where the tokens go, and what recompiling the same model at 8K buys and costs — measured on a Qualcomm NPU.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/serving-path-is-the-model/">The serving path is the model</a>
-    <p class="date">September 2026</p>
-    <p class="desc">Same weights, same benchmark: 0% through one serving stack, 100% through another, four times over. Why a tool-calling score belongs to a (model, serving path) pair, a schema-shape null result, and the triage to run before blaming the model.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/serving-path-is-the-model-revisited/">The serving path is the model, revisited</a>
-    <p class="date">September 2026</p>
-    <p class="desc">The August finding with a control: same weights and same binary score identically on CPU and NPU, the compiled 4-bit path costs about six points, and two vendor fixes turned Gemma-4's failure from garbage into clean refusals. The version to cite.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/same-binary-cpu-vs-npu/">Same binary, CPU vs NPU</a>
-    <p class="date">September 2026</p>
-    <p class="desc">One 4B model file, one llama.cpp binary, one flag changed. The NPU reads prompts five to seven times faster and writes answers about 40% slower, accuracy is identical, and an agent turn drops from 52 seconds to 14.5. The measurement behind "the compute unit changes speed only", and the mechanism: why chat is decode and agents are prefill.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/vtcm-the-npus-scratchpad/">VTCM, the NPU's scratchpad</a>
-    <p class="date">September 2026</p>
-    <p class="desc">Inside a Qualcomm NPU sits 8 MB of SRAM that the compiler plans by hand. Why it is not a cache, why that makes compiled models fast, what contention for it looks like, how it differs from the NPU's other memory wall, and where to read more.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/one-memory-three-views/">CPU, GPU, and NPU on one Qualcomm SoC: one memory, three views</a>
-    <p class="date">September 2026</p>
-    <p class="desc">The CPU, the GPU, and the NPU share one LPDDR pool on a Qualcomm SoC, but each reaches it through different machinery with its own ceiling: physical RAM, 256 MiB per GPU buffer, about 1 GB of NPU mapping space, 8 MB of on-chip scratchpad. The whole hierarchy in one figure, and the arithmetic that turns a ceiling into a context-length decision.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/jevlet-system-one-on-the-edge/">Serving the Jev interface locally: typed, calibrated decisions beside a 4B agent on a Qualcomm NPU</a>
-    <p class="date">September 2026</p>
-    <p class="desc">Putting the Jev idea (typed questions, calibrated probabilities, no text generation) next to a 4B agent on a Qualcomm NPU. A next-token readout of the same model gives the confirm gate a probability that flags 15 of its 20 dangerous confusions; a 150M encoder fine-tuned on two thousand rows beats the 4B as a router at 126 ms on the board's CPU; no small encoder learns the gate. Eight measured results and the division of labor that falls out.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/fastrpc-the-npu-memory-wall/">FastRPC: the 1.5 GB wall between the CPU and the Qualcomm NPU</a>
-    <p class="date">September 2026</p>
-    <p class="desc">Every byte that reaches the Hexagon NPU crosses FastRPC. Its parts by name, the three failure classes it produces: a silent fallback to the CPU, a mapping ceiling that turns context length into a load-time decision, and cleanup mistakes that need a reboot. With the KV-cache arithmetic and a bring-up checklist.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/adreno-gpu-embedding-wall/">Why LLMs won't load on the Adreno GPU: the 256 MiB embedding wall</a>
-    <p class="date">September 2026</p>
-    <p class="desc">Two months of attempts on three Qualcomm SoCs, and every model died at load. The cause is one tensor, the token embedding, and one driver number I could not find documented. Where 256 MiB comes from, what two boards measured, what the ecosystem fixed for other silicon, and one configuration I have not seen tried.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/finetuning-a-150m-encoder-for-typed-decisions/">Fine-tuning a 150M encoder for Jev-style typed decisions: what 23 minutes of GPU bought, and what it didn't</a>
-    <p class="date">September 2026</p>
-    <p class="desc">One worked case, not a guide. A 150M encoder trained on about two thousand of a deployment's own rows became the better per-turn router beside a 4B agent, at a tenth of the latency, and failed to learn the confirm gate. The recipe, the grouped split, three runs, two defects found on the way, and what it cost.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/where-the-logits-go/">Where the logits go: what each serving path exposes to a decision layer</a>
-    <p class="date">September 2026</p>
-    <p class="desc">A typed decision needs the probability distribution at the first generated position. On the Dragonwing board the production runtime returns none, the one NPU path that would cannot share the device, and what is left is a CPU server beside the running agent. Five serving paths, what each returns, what the text-label fallback costs in accuracy, and a porting checklist.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/calibrated-confirm-gate/">Add a calibrated yes/no to your agent's confirm dialog</a>
-    <p class="date">September 2026</p>
-    <p class="desc">Eight steps that turn a local instruction-tuned model into one calibrated gate question on the card a human approves: the llama-server flags, the question as a typed yes/no, reading the distribution instead of the token, labelling your own pairs, grouped-fold calibration, the operating point, the hook, and five pitfalls with measured numbers.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/option-order-flips/">When the option order changes the answer</a>
-    <p class="date">September 2026</p>
-    <p class="desc">A 4B and a 0.8B readout both change their answers when only the option order is rotated, for opposite reasons: the larger one flips on content and does it confidently, the smaller one just prefers the letter B. What averaging three rotations buys, what it costs, why a temperature cannot fix it, and what might.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/gate-question-wording/">A threshold belongs to a sentence, not to a model</a>
-    <p class="date">September 2026</p>
-    <p class="desc">The same yes/no gate question in two phrasings, against the same model and the same 400 pairs. The ranking does not move, the operating point does, and a temperature provably cannot follow it because scaling fixes p = 0.5. Most of the shift an earlier pass had blamed on the sentence turns out to belong to the answer legend underneath it.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/packed-battery-gotcha/">A packed battery must be asked the way it was trained</a>
-    <p class="date">September 2026</p>
-    <p class="desc">A small encoder trained to answer four questions in one packed sequence answers a different question when you ask it one at a time: 65.1% falls to 31.7% on the same rows, and it is confident while it does it. The effect measured across all 24 question orders and three pack sizes, traced to the training data, and the two fixes priced.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/sanitizing-a-private-dataset/">Publishing a dataset cut from a private network</a>
-    <p class="date">September 2026</p>
-    <p class="desc">Publishing an operator dataset taken from a live switch meant deleting every private string first. The sanitizer's four mechanisms and the rule that keeps the names out of the code, the leak that got past it and why none of it was in the data rows, and the pre-commit scan that now stands between the files and the server.</p>
-  </div>
-
-  <div class="post">
-    <a class="title" href="posts/confirm-card-design/">What the confirm card should show once it has a probability</a>
-    <p class="date">September 2026</p>
-    <p class="desc">An agent proposes a command and a human approves it. Once that card carries a calibrated probability, the design question is what the extra line should say: three sentences, a threshold that turns out to move only the false-alarm rate, a cost model built from how much each command can break, and what to log for the next refit.</p>
-  </div>
-
   <div class="post">
     <a class="title" href="posts/tmux-sessions-that-survive-a-reboot/">tmux sessions that survive a reboot</a>
     <p class="date">November 2026</p>
     <p class="desc">One morning tmux answered "no sessions". How to tell a clean reboot from a power cut, why a tmux server cannot survive either, and the two plugins that now save the layout every 15 minutes: what tmux-resurrect and tmux-continuum each do, what a read of their code found, a pinned install without TPM, and a test that leaves real sessions alone.</p>
   </div>
-
   <div class="post">
-    <a class="title" href="posts/choosing-an-agent-harness/">Choosing an agent harness: Messages API or Agent SDK</a>
-    <p class="date">December 2026</p>
-    <p class="desc">A reference for building around a model: write the agent loop yourself on the Messages API, or hand the work to the Agent SDK. The wire formats, running open models with and without internet, seven questions that decide it, a worked case of an embedded assistant, and a scenario for an autonomous network operations platform.</p>
+    <a class="title" href="posts/confirm-card-design/">What the confirm card should show once it has a probability</a>
+    <p class="date">September 2026</p>
+    <p class="desc">An agent proposes a command and a human approves it. Once that card carries a calibrated probability, the design question is what the extra line should say: three sentences, a threshold that turns out to move only the false-alarm rate, a cost model built from how much each command can break, and what to log for the next refit.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/sanitizing-a-private-dataset/">Publishing a dataset cut from a private network</a>
+    <p class="date">September 2026</p>
+    <p class="desc">Publishing an operator dataset taken from a live switch meant deleting every private string first. The sanitizer's four mechanisms and the rule that keeps the names out of the code, the leak that got past it and why none of it was in the data rows, and the pre-commit scan that now stands between the files and the server.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/packed-battery-gotcha/">A packed battery must be asked the way it was trained</a>
+    <p class="date">September 2026</p>
+    <p class="desc">A small encoder trained to answer four questions in one packed sequence answers a different question when you ask it one at a time: 65.1% falls to 31.7% on the same rows, and it is confident while it does it. The effect measured across all 24 question orders and three pack sizes, traced to the training data, and the two fixes priced.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/gate-question-wording/">A threshold belongs to a sentence, not to a model</a>
+    <p class="date">September 2026</p>
+    <p class="desc">The same yes/no gate question in two phrasings, against the same model and the same 400 pairs. The ranking does not move, the operating point does, and a temperature provably cannot follow it because scaling fixes p = 0.5. Most of the shift an earlier pass had blamed on the sentence turns out to belong to the answer legend underneath it.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/option-order-flips/">When the option order changes the answer</a>
+    <p class="date">September 2026</p>
+    <p class="desc">A 4B and a 0.8B readout both change their answers when only the option order is rotated, for opposite reasons: the larger one flips on content and does it confidently, the smaller one just prefers the letter B. What averaging three rotations buys, what it costs, why a temperature cannot fix it, and what might.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/calibrated-confirm-gate/">Add a calibrated yes/no to your agent's confirm dialog</a>
+    <p class="date">September 2026</p>
+    <p class="desc">Eight steps that turn a local instruction-tuned model into one calibrated gate question on the card a human approves: the llama-server flags, the question as a typed yes/no, reading the distribution instead of the token, labelling your own pairs, grouped-fold calibration, the operating point, the hook, and five pitfalls with measured numbers.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/where-the-logits-go/">Where the logits go: what each serving path exposes to a decision layer</a>
+    <p class="date">September 2026</p>
+    <p class="desc">A typed decision needs the probability distribution at the first generated position. On the Dragonwing board the production runtime returns none, the one NPU path that would cannot share the device, and what is left is a CPU server beside the running agent. Five serving paths, what each returns, what the text-label fallback costs in accuracy, and a porting checklist.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/finetuning-a-150m-encoder-for-typed-decisions/">Fine-tuning a 150M encoder for Jev-style typed decisions: what 23 minutes of GPU bought, and what it didn't</a>
+    <p class="date">September 2026</p>
+    <p class="desc">One worked case, not a guide. A 150M encoder trained on about two thousand of a deployment's own rows became the better per-turn router beside a 4B agent, at a tenth of the latency, and failed to learn the confirm gate. The recipe, the grouped split, three runs, two defects found on the way, and what it cost.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/adreno-gpu-embedding-wall/">Why LLMs won't load on the Adreno GPU: the 256 MiB embedding wall</a>
+    <p class="date">September 2026</p>
+    <p class="desc">Two months of attempts on three Qualcomm SoCs, and every model died at load. The cause is one tensor, the token embedding, and one driver number I could not find documented. Where 256 MiB comes from, what two boards measured, what the ecosystem fixed for other silicon, and one configuration I have not seen tried.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/fastrpc-the-npu-memory-wall/">FastRPC: the 1.5 GB wall between the CPU and the Qualcomm NPU</a>
+    <p class="date">September 2026</p>
+    <p class="desc">Every byte that reaches the Hexagon NPU crosses FastRPC. Its parts by name, the three failure classes it produces: a silent fallback to the CPU, a mapping ceiling that turns context length into a load-time decision, and cleanup mistakes that need a reboot. With the KV-cache arithmetic and a bring-up checklist.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/jevlet-system-one-on-the-edge/">Serving the Jev interface locally: typed, calibrated decisions beside a 4B agent on a Qualcomm NPU</a>
+    <p class="date">September 2026</p>
+    <p class="desc">Putting the Jev idea (typed questions, calibrated probabilities, no text generation) next to a 4B agent on a Qualcomm NPU. A next-token readout of the same model gives the confirm gate a probability that flags 15 of its 20 dangerous confusions; a 150M encoder fine-tuned on two thousand rows beats the 4B as a router at 126 ms on the board's CPU; no small encoder learns the gate. Eight measured results and the division of labor that falls out.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/one-memory-three-views/">CPU, GPU, and NPU on one Qualcomm SoC: one memory, three views</a>
+    <p class="date">September 2026</p>
+    <p class="desc">The CPU, the GPU, and the NPU share one LPDDR pool on a Qualcomm SoC, but each reaches it through different machinery with its own ceiling: physical RAM, 256 MiB per GPU buffer, about 1 GB of NPU mapping space, 8 MB of on-chip scratchpad. The whole hierarchy in one figure, and the arithmetic that turns a ceiling into a context-length decision.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/vtcm-the-npus-scratchpad/">VTCM, the NPU's scratchpad</a>
+    <p class="date">September 2026</p>
+    <p class="desc">Inside a Qualcomm NPU sits 8 MB of SRAM that the compiler plans by hand. Why it is not a cache, why that makes compiled models fast, what contention for it looks like, how it differs from the NPU's other memory wall, and where to read more.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/same-binary-cpu-vs-npu/">Same binary, CPU vs NPU</a>
+    <p class="date">September 2026</p>
+    <p class="desc">One 4B model file, one llama.cpp binary, one flag changed. The NPU reads prompts five to seven times faster and writes answers about 40% slower, accuracy is identical, and an agent turn drops from 52 seconds to 14.5. The measurement behind "the compute unit changes speed only", and the mechanism: why chat is decode and agents are prefill.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/serving-path-is-the-model-revisited/">The serving path is the model, revisited</a>
+    <p class="date">September 2026</p>
+    <p class="desc">The August finding with a control: same weights and same binary score identically on CPU and NPU, the compiled 4-bit path costs about six points, and two vendor fixes turned Gemma-4's failure from garbage into clean refusals. The version to cite.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/serving-path-is-the-model/">The serving path is the model</a>
+    <p class="date">September 2026</p>
+    <p class="desc">Same weights, same benchmark: 0% through one serving stack, 100% through another, four times over. Why a tool-calling score belongs to a (model, serving path) pair, a schema-shape null result, and the triage to run before blaming the model.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/context-window-8k/">On-device LLMs: the context window is the spec to watch</a>
+    <p class="date">August 2026</p>
+    <p class="desc">Running an agent on a 4K compile-time window: where the tokens go, and what recompiling the same model at 8K buys and costs — measured on a Qualcomm NPU.</p>
+  </div>
+  <div class="post">
+    <a class="title" href="posts/nvidia-vs-qualcomm-local-llm/">Local LLM serving: NVIDIA GPUs vs Qualcomm NPUs</a>
+    <p class="date">August 2026</p>
+    <p class="desc">Serving open-weight models offline on the Dragonwing IQ-9075 — toolchains, limits, and deep dives: the AI Hub quantization pipeline, Genie configs, QNN context binaries, self speculative decoding, and GenieX.</p>
   </div>
 
   <footer>
