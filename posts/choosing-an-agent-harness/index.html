@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choosing an agent harness: Messages API or Agent SDK</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1d23; --muted: #5a6270; --accent: #0b6e4f;
+    --qc: #3253dc; --border: #d8dde4; --loss: #b5382e;
+    --code-bg: #f3f5f8; --surface: #ffffff; --surface-2: #f3f5f8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --fg: #e6e9ee; --muted: #9aa4b2; --accent: #4dd2a5;
+      --qc: #8fa6ff; --border: #2a323c; --loss: #ea7d71;
+      --code-bg: #161b22; --surface: #141920; --surface-2: #1a2028;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.65 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 .25rem; }
+  h2 { font-size: 1.25rem; margin: 2.2rem 0 .6rem; padding-top: .9rem; border-top: 1px solid var(--border); }
+  h3 { font-size: 1.05rem; margin: 1.8rem 0 .4rem; }
+  .subtitle { color: var(--muted); margin: 0 0 1.25rem; }
+  .abstract {
+    margin: 0 0 2rem; padding: .9rem 1.1rem; background: var(--surface-2);
+    border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
+  }
+  .abstract p { margin: 0; }
+  p { margin: .8rem 0; }
+  a { color: var(--qc); }
+  ul, ol { padding-left: 1.4rem; }
+  li { margin: .35rem 0; }
+  code { font-family: var(--mono); font-size: .88em; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+  p code, li code, td code { background: var(--code-bg); padding: .05em .3em; border-radius: 3px; }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: .8rem 1rem; overflow-x: auto; font-family: var(--mono); font-size: .85rem; line-height: 1.55;
+    font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
+  }
+  pre code { font-size: 1em; }
+  .tablewrap { overflow-x: auto; margin: 1rem 0 1.25rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  thead th {
+    text-align: left; font-size: .76rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+    padding: .45rem .75rem .45rem 0; border-bottom: 1px solid var(--fg); white-space: nowrap;
+  }
+  tbody td { vertical-align: top; padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child td { border-bottom: 1px solid var(--fg); }
+  th.num, td.num { text-align: right; }
+  th:last-child, td:last-child { padding-right: 0; }
+  td.name { font-weight: 600; white-space: nowrap; }
+  .loss { color: var(--loss); font-weight: 600; }
+  .pass { color: var(--accent); font-weight: 600; }
+  .fn { font-size: .85rem; color: var(--muted); margin: -.5rem 0 1.2rem; }
+  figure {
+    margin: 1.5rem 0; padding: .75rem .75rem .5rem; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+  figure svg { width: 100%; height: auto; display: block; color: var(--fg); }
+  figcaption { font-size: .88rem; color: var(--muted); margin-top: .6rem; line-height: 1.5; }
+  figcaption .figno { font-weight: 600; color: var(--fg); }
+  svg text { font-size: 12.5px; fill: currentColor; font-family: inherit; }
+  svg text.h { font-weight: 600; font-size: 13px; }
+  svg text.b { font-weight: 600; }
+  svg text.s { fill: var(--muted); font-size: 11.5px; }
+  svg text.mono { font-family: var(--mono); font-size: 11px; }
+  svg text.tag { fill: var(--accent); font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; }
+  svg text.lbl { fill: var(--muted); font-size: 11px; }
+  svg .lane { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
+  svg .fp, svg .dec { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
+  svg .box { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
+  svg .end { fill: var(--surface-2); stroke: var(--accent); stroke-width: 1.5; }
+  svg .flow { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .update { margin: 0 0 1.5rem; font-size: .95rem; color: var(--muted); }
+
+  :root { --api: #17708a; --api-tint: #e2f0f4; --sdk: #a9591a; --sdk-tint: #f7ebdf; --judg: #6a4ea6; --judg-tint: #eee9f7; --line-strong: #8b96a6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --api: #5cb9d2; --api-tint: #15303a; --sdk: #e39a57; --sdk-tint: #3a2818; --judg: #ab95e3; --judg-tint: #2a2340; --line-strong: #5f6b7c; }
+  }
+  .toc { font-size: .9rem; margin: 0 0 .5rem; }
+  .toc ol { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 2rem; }
+  .toc li { margin: .1rem 0; break-inside: avoid; }
+  .toc li.grp { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: .55rem; }
+  .toc a { color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--fg); text-decoration: underline; }
+  section.part h2 { border-top: 2px solid var(--fg); }
+  section { scroll-margin-top: 1rem; }
+  .tbl { overflow-x: auto; margin: 1rem 0 1.25rem; }
+  tbody th { text-align: left; vertical-align: top; padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--border); font-weight: 600; font-size: .93rem; }
+  tbody tr:last-child th { border-bottom: 1px solid var(--fg); }
+  td.api, th.api { box-shadow: inset 3px 0 0 var(--api); padding-left: .6rem; }
+  td.sdk, th.sdk { box-shadow: inset 3px 0 0 var(--sdk); padding-left: .6rem; }
+  .tag { display: inline-block; font-family: var(--mono); font-size: .72rem; padding: .05em .55em; border-radius: 10px; white-space: nowrap; }
+  .tag.api { background: var(--api-tint); color: var(--api); }
+  .tag.sdk { background: var(--sdk-tint); color: var(--sdk); }
+  .tag.mix { background: var(--judg-tint); color: var(--judg); }
+  .key { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: .8rem 1rem; margin: .5rem 0 1.25rem; }
+  .key .kh { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: .3rem; }
+  .key p:last-child, .key ul:last-child { margin-bottom: 0; }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: .5rem 0 1.25rem; }
+  .cols.stack, .cols { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 600px) { .cols:not(.stack) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .cols > div { min-width: 0; }
+  .cols h4 { margin: 0 0 .3rem; font-size: 1rem; }
+  .cols ul { margin-top: 0; }
+  .cmt { color: var(--muted); }
+  .fig { overflow-x: auto; }
+  .fig svg { min-width: 640px; }
+  svg.d text { fill: var(--fg); font-size: 12.5px; }
+  svg.d text.sm { font-size: 11px; fill: var(--muted); }
+  svg.d text.b { font-weight: 600; }
+  svg.d text.h { font-weight: 600; font-size: 14px; }
+  svg.d text.mono { font-family: var(--mono); font-size: 11px; }
+  svg.d text.tapi { fill: var(--api); }
+  svg.d text.tsdk { fill: var(--sdk); }
+  svg.d text.tjudg { fill: var(--judg); }
+  svg.d .box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+  svg.d .soft { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
+  svg.d .api { fill: var(--api-tint); stroke: var(--api); stroke-width: 1.4; }
+  svg.d .sdk { fill: var(--sdk-tint); stroke: var(--sdk); stroke-width: 1.4; }
+  svg.d .judg { fill: var(--judg-tint); stroke: var(--judg); stroke-width: 1.4; }
+  svg.d .frame { fill: none; stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 4 3; }
+  svg.d .ln { stroke: var(--fg); stroke-width: 1.3; fill: none; }
+  svg.d .ln.dash { stroke-dasharray: 5 4; }
+  svg.d .ln.mut { stroke: var(--line-strong); }
+  svg.d .ah { fill: var(--fg); }
+  svg.d .ahm { fill: var(--line-strong); }
+</style>
+</head>
+<body>
+<main>
+<p style="margin:0 0 1.5rem"><a href="../../" style="color:var(--muted);text-decoration:none;font-size:.9rem">&#8592; home</a></p>
+
+<h1>Choosing an agent harness: Messages API or Agent SDK</h1>
+<p class="subtitle">What the plain Messages API gives you, what the Agent SDK gives you, how open models such as Qwen and Gemma fit in, and how to decide, ending with a worked scenario for a large network operations platform.</p>
+
+<div class="abstract">
+<p>Two ways to build an application around a model: call the Messages API and write the agent loop yourself, or hand the work to the Agent SDK, which runs Claude Code's loop as a library. This reference sets out the difference, how open models fit in with and without internet, the two wire formats, seven questions that decide between the two, one worked case of an assistant embedded in a network appliance, and a scenario for an autonomous network operations platform: deployment, operators, scale and speed. Written in December 2026; versions and endpoints are as of that date.</p>
+</div>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li class="grp">The two approaches</li>
+    <li><a href="#core">The core difference</a></li>
+    <li><a href="#options">Four options</a></li>
+    <li><a href="#loop">What "the loop" means</a></li>
+    <li><a href="#names">Names</a></li>
+    <li class="grp">Models and servers</li>
+    <li><a href="#models">Other models, offline</a></li>
+    <li><a href="#formats">Anthropic vs OpenAI format</a></li>
+    <li><a href="#servers">vLLM, llama.cpp, models</a></li>
+    <li class="grp">Deciding</li>
+    <li><a href="#questions">Seven questions</a></li>
+    <li><a href="#case">Case: an embedded assistant</a></li>
+    <li class="grp">Scenario</li>
+    <li><a href="#platform">Network operations platform</a></li>
+    <li><a href="#deploy">Deployment</a></li>
+    <li><a href="#operators">Who operates it</a></li>
+    <li><a href="#scale">Scale and speed</a></li>
+    <li><a href="#combine">Combining constraints</a></li>
+  </ol>
+</nav>
+
+
+<!-- ============ PART 1 ============ -->
+<section id="core" class="part">
+    <h2>The core difference: who runs the agent loop</h2>
+  <p><strong>Messages API.</strong> Each call to the model is one round trip: send the conversation and tool definitions, get back text or a request to use a tool. Your code decides what to do with each tool request, runs the tool, appends the result, and calls again. You write the agent loop.</p>
+  <p><strong>Agent SDK</strong> (Python, TypeScript). You hand it a prompt and options. It starts the Claude Code program as a subprocess, and Claude Code runs the whole loop: built-in tools (bash, file edits, grep, web), MCP servers, subagents, compaction of long contexts, saved sessions, permission prompts. You receive a stream of what it did, and you steer it through hooks and permission callbacks. The loop belongs to it.</p>
+
+  <figure>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 860 260" role="img" aria-label="Side by side: with the Messages API the loop, tools and checks are inside your code, which calls the model directly. With the Agent SDK your code calls query(), which starts a Claude Code process holding the loop, built-in tools, MCP, subagents and sessions; that process calls Claude and asks your hooks for permission.">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="h tapi" x="10" y="20">Messages API</text>
+        <rect class="api" x="10" y="38" width="160" height="200" rx="6"/>
+        <text class="b" x="90" y="60" text-anchor="middle">Your code</text>
+        <rect class="box" x="24" y="74" width="132" height="34" rx="4"/><text x="90" y="95" text-anchor="middle">agent loop</text>
+        <rect class="box" x="24" y="122" width="132" height="34" rx="4"/><text x="90" y="143" text-anchor="middle">your tools</text>
+        <rect class="box" x="24" y="170" width="132" height="34" rx="4"/><text x="90" y="191" text-anchor="middle">your checks, your DB</text>
+        <rect class="box" x="290" y="98" width="100" height="80" rx="6"/>
+        <text class="b" x="340" y="133" text-anchor="middle">Model</text>
+        <text class="sm" x="340" y="151" text-anchor="middle">any provider</text>
+        <line class="ln" x1="170" y1="118" x2="288" y2="118" marker-end="url(#a1)"/>
+        <text class="sm" x="229" y="110" text-anchor="middle">history + tools</text>
+        <line class="ln" x1="290" y1="158" x2="172" y2="158" marker-end="url(#a1)"/>
+        <text class="sm" x="229" y="176" text-anchor="middle">text or tool request</text>
+
+        <line class="ln mut" x1="420" y1="10" x2="420" y2="250"/>
+
+        <text class="h tsdk" x="440" y="20">Agent SDK</text>
+        <rect class="box" x="440" y="38" width="104" height="200" rx="6"/>
+        <text class="b" x="492" y="60" text-anchor="middle">Your code</text>
+        <rect class="soft" x="452" y="84" width="80" height="34" rx="4"/><text class="mono" x="492" y="105" text-anchor="middle">query()</text>
+        <rect class="soft" x="452" y="178" width="80" height="34" rx="4"/><text class="mono" x="492" y="199" text-anchor="middle">hooks</text>
+        <rect class="sdk" x="604" y="38" width="146" height="200" rx="6"/>
+        <text class="b" x="677" y="60" text-anchor="middle">Claude Code process</text>
+        <rect class="box" x="616" y="72" width="122" height="30" rx="4"/><text x="677" y="92" text-anchor="middle">agent loop</text>
+        <rect class="box" x="616" y="110" width="122" height="30" rx="4"/><text x="677" y="130" text-anchor="middle">bash · files · web</text>
+        <rect class="box" x="616" y="148" width="122" height="30" rx="4"/><text x="677" y="168" text-anchor="middle">MCP · subagents</text>
+        <rect class="box" x="616" y="186" width="122" height="30" rx="4"/><text x="677" y="206" text-anchor="middle">sessions on disk</text>
+        <rect class="box" x="796" y="98" width="58" height="80" rx="6"/>
+        <text class="b" x="825" y="142" text-anchor="middle">Claude</text>
+        <line class="ln" x1="532" y1="95" x2="602" y2="95" marker-end="url(#a1)"/>
+        <text class="sm" x="567" y="87" text-anchor="middle">prompt</text>
+        <line class="ln" x1="604" y1="125" x2="534" y2="125" marker-end="url(#a1)"/>
+        <text class="sm" x="569" y="143" text-anchor="middle">messages</text>
+        <line class="ln dash" x1="604" y1="195" x2="534" y2="195" marker-end="url(#a1)"/>
+        <text class="sm" x="569" y="187" text-anchor="middle">allow?</text>
+        <line class="ln" x1="750" y1="125" x2="794" y2="125" marker-end="url(#a1)"/>
+        <line class="ln" x1="796" y1="152" x2="752" y2="152" marker-end="url(#a1)"/>
+      </svg>
+    </div>
+    <figcaption>Both end up calling the same model API. The difference is where the loop lives: inside your code, or inside the Claude Code process the SDK starts. With the SDK your code is reached only through the stream and the hooks.</figcaption>
+  </figure>
+  <p>In short: the Agent SDK gives you a ready-made autonomous worker that is very good with files and a shell. The Messages API gives you the model and nothing else.</p>
+</section>
+
+<section id="options">
+  <h2>Four options, one dividing line</h2>
+  <p>The first two options are the same API and the same package (<code>pip install anthropic</code>); they differ only in who writes the loop. The real dividing line is between calling the model yourself and handing the work to a harness.</p>
+  <figure>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 860 180" role="img" aria-label="A spectrum. On the left, one box labeled Messages API through the client SDK contains two options: your own loop, and the tool runner. To the right, separate products: the Agent SDK and Managed Agents. Moving left gives more control, any model and any runtime; moving right gives more built in, less to build, and is Claude-first.">
+        <defs>
+          <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="frame" x="10" y="10" width="420" height="100" rx="6"/>
+        <text class="b" x="22" y="30">Messages API (client SDK)</text>
+        <rect class="api" x="24" y="44" width="190" height="52" rx="5"/>
+        <text class="b" x="119" y="66" text-anchor="middle">your own loop</text>
+        <text class="sm" x="119" y="84" text-anchor="middle">you write every step</text>
+        <rect class="api" x="226" y="44" width="190" height="52" rx="5"/>
+        <text class="b" x="321" y="66" text-anchor="middle">tool runner</text>
+        <text class="sm" x="321" y="84" text-anchor="middle">SDK loops over your tools</text>
+        <rect class="sdk" x="460" y="44" width="180" height="52" rx="5"/>
+        <text class="b" x="550" y="66" text-anchor="middle">Agent SDK</text>
+        <text class="sm" x="550" y="84" text-anchor="middle">Claude Code, in your process</text>
+        <rect class="sdk" x="660" y="44" width="190" height="52" rx="5"/>
+        <text class="b" x="755" y="66" text-anchor="middle">Managed Agents</text>
+        <text class="sm" x="755" y="84" text-anchor="middle">loop + sandbox at Anthropic</text>
+        <line class="ln mut" x1="445" y1="14" x2="445" y2="118"/>
+        <text class="sm" x="220" y="130" text-anchor="middle">you call the model</text>
+        <text class="sm" x="655" y="130" text-anchor="middle">you hand the work to a harness</text>
+        <line class="ln" x1="12" y1="150" x2="848" y2="150" marker-start="url(#a2)" marker-end="url(#a2)"/>
+        <text class="sm" x="16" y="171">more control · any model · any runtime</text>
+        <text class="sm" x="844" y="171" text-anchor="end">more built in · less to build · Claude-first</text>
+      </svg>
+    </div>
+    <figcaption>The tool runner is a helper inside the same client package, not a separate product. The Agent SDK and Managed Agents are separate products.</figcaption>
+  </figure>
+</section>
+
+<section id="loop">
+  <h2>What "the loop" means</h2>
+  <p>The model cannot run anything itself. When it needs a tool, it replies with a request ("run <code>list_devices</code> with <code>{status: "offline"}</code>") and stops. Something on your side has to run the tool, send the result back and call again, until the model answers in text. Each API call is independent and stateless, so the whole history is resent every time.</p>
+  <figure>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 860 360" role="img" aria-label="Sequence for one user question. Call 1 sends the question and tool list; the model asks to run list_devices. Your code runs it. Call 2 sends history and result; the model asks to run get_events. Your code runs it. Call 3 sends history and result; the model answers in text. The repeated part on the left is the loop.">
+        <defs>
+          <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="api" x="120" y="10" width="160" height="34" rx="5"/><text class="b" x="200" y="32" text-anchor="middle">Your code</text>
+        <rect class="box" x="580" y="10" width="200" height="34" rx="5"/><text class="b" x="680" y="32" text-anchor="middle">Model (Messages API)</text>
+        <line class="ln mut" x1="200" y1="44" x2="200" y2="345"/>
+        <line class="ln mut" x1="680" y1="44" x2="680" y2="345"/>
+
+        <line class="ln" x1="200" y1="72" x2="678" y2="72" marker-end="url(#a3)"/>
+        <text x="440" y="65" text-anchor="middle">call 1: "Any devices offline? why?" + tool list</text>
+        <line class="ln" x1="680" y1="104" x2="202" y2="104" marker-end="url(#a3)"/>
+        <text class="mono" x="440" y="97" text-anchor="middle">run list_devices {status: offline}</text>
+        <rect class="soft" x="125" y="116" width="150" height="28" rx="4"/><text class="sm" x="200" y="134" text-anchor="middle">runs list_devices</text>
+
+        <line class="ln" x1="200" y1="172" x2="678" y2="172" marker-end="url(#a3)"/>
+        <text x="440" y="165" text-anchor="middle">call 2: history + result</text>
+        <line class="ln" x1="680" y1="204" x2="202" y2="204" marker-end="url(#a3)"/>
+        <text class="mono" x="440" y="197" text-anchor="middle">run get_events {device_id: 42}</text>
+        <rect class="soft" x="125" y="216" width="150" height="28" rx="4"/><text class="sm" x="200" y="234" text-anchor="middle">runs get_events</text>
+
+        <line class="ln" x1="200" y1="272" x2="678" y2="272" marker-end="url(#a3)"/>
+        <text x="440" y="265" text-anchor="middle">call 3: history + result</text>
+        <line class="ln" x1="680" y1="314" x2="202" y2="314" marker-end="url(#a3)"/>
+        <text x="440" y="300" text-anchor="middle">"poe-sw-3-35 went offline at 10:14 after</text>
+        <text class="sm" x="440" y="330" text-anchor="middle">its uplink dropped…" (text answer: done)</text>
+
+        <path class="ln" d="M110,72 H90 V290 H110"/>
+        <text class="b tapi" x="80" y="176" text-anchor="end">the</text>
+        <text class="b tapi" x="80" y="192" text-anchor="end">loop</text>
+      </svg>
+    </div>
+    <figcaption>Three API calls and two tool runs for one question. "The loop" is the code on the left that repeats: call, check for a tool request, run it, append the result, call again.</figcaption>
+  </figure>
+
+  <h3>Option 1: write the loop yourself</h3>
+<pre><code>messages = [{"role": "user", "content": "Any devices offline?"}]
+while True:
+    resp = client.messages.create(model=..., tools=TOOL_DEFS, messages=messages)
+    messages.append({"role": "assistant", "content": resp.content})
+    if resp.stop_reason != "tool_use":
+        break
+    results = []
+    for block in resp.content:
+        if block.type == "tool_use":
+            out = run_my_tool(block.name, block.input)   <span class="cmt"># you can check, refuse or pause here</span>
+            results.append({"type": "tool_result", "tool_use_id": block.id, "content": out})
+    messages.append({"role": "user", "content": results})</code></pre>
+  <p>Everything passes through your code, so at each step you can:</p>
+  <ul>
+    <li><strong>check or change the request before running it</strong>, for example turn a device name into an id, or refuse a device outside the user's scope;</li>
+    <li><strong>decide not to run it now</strong>, for example turn a write into an approval card, save it, and continue hours later when someone approves;</li>
+    <li><strong>control what the model sees</strong>: trim large results, rewrite errors so a small model can act on them;</li>
+    <li><strong>control the messages</strong>: store them in your database, switch providers, place caching breakpoints, cap the number of steps.</li>
+  </ul>
+
+  <h3>Option 2: let the tool runner do it</h3>
+<pre><code>@beta_tool
+def list_devices(status: str) -> str:
+    """List devices, filtered by status."""
+    ...
+
+runner = client.beta.messages.tool_runner(model=..., tools=[list_devices], messages=[...])
+for message in runner:    <span class="cmt"># calls the model, runs your functions, sends results back</span>
+    print(message)</code></pre>
+  <p>The runner builds the tool definitions from your function names, type hints and docstrings, calls the model, runs the matching function, sends the result back and repeats. You still see each step, and a function can refuse by returning an error message. What you cannot easily do is pause and resume later, change the model's request before it runs, or use a non-Claude model.</p>
+
+  <div class="key">
+    <div class="kh">Choosing between them</div>
+    <ul>
+      <li><strong>Tool runner:</strong> simple tools ("call function, return result"), Claude only, the whole exchange happens within one request. Scripts, internal tools, prototypes.</li>
+      <li><strong>Your own loop:</strong> anything sits between the model's request and running the tool (approvals, checks, rewriting, persistence, several providers). Most products end up here.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="names">
+  <h2>Names: Agent SDK and the client SDKs</h2>
+  <p>"Claude SDK" can mean two different things, and only one was renamed.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th class="sdk">Claude Agent SDK</th><th class="api">Anthropic client SDKs</th></tr></thead>
+    <tbody>
+      <tr><th>Was called</th><td class="sdk">Claude Code SDK (renamed Sept 2025)</td><td class="api">Not renamed</td></tr>
+      <tr><th>Packages</th><td class="sdk"><code>claude-agent-sdk</code> (Python, was <code>claude-code-sdk</code>)<br><code>@anthropic-ai/claude-agent-sdk</code> (TS, was <code>@anthropic-ai/claude-code</code>)</td><td class="api"><code>anthropic</code> (Python), <code>@anthropic-ai/sdk</code> (TS), plus Go, Java and others</td></tr>
+      <tr><th>What it is</th><td class="sdk">Claude Code's agent loop as a library</td><td class="api">A client for the Messages API (and the tool runner)</td></tr>
+      <tr><th>Use it when</th><td class="sdk">Claude should act on its own with built-in tools</td><td class="api">You send messages and handle the replies yourself</td></tr>
+    </tbody>
+  </table></div>
+  <p>Migrating from the old name: <code>ClaudeCodeOptions</code> became <code>ClaudeAgentOptions</code>, and the SDK no longer loads Claude Code's system prompt or settings files such as <code>CLAUDE.md</code> by default. You opt in to each.</p>
+</section>
+
+<!-- ============ PART 2 ============ -->
+<section id="models" class="part">
+    <h2>Using other models with the Agent SDK, and offline</h2>
+  <p>The Agent SDK starts Claude Code, and Claude Code sends Anthropic-format requests to whatever <code>ANTHROPIC_BASE_URL</code> points at. Point it at something that speaks that format and runs Qwen or Gemma, and the SDK runs on that model.</p>
+  <figure>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 860 250" role="img" aria-label="Your harness calls the Agent SDK, which starts Claude Code. ANTHROPIC_BASE_URL picks one of three branches: the Anthropic API to Claude (the default, supported); llama-server, which speaks /v1/messages natively, to a Qwen or Gemma GGUF model (works, unsupported); or a LiteLLM proxy that translates to OpenAI format for vLLM serving Qwen or Gemma (works, unsupported).">
+        <defs>
+          <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="box" x="10" y="105" width="110" height="40" rx="5"/><text x="65" y="130" text-anchor="middle">your harness</text>
+        <rect class="sdk" x="150" y="105" width="100" height="40" rx="5"/><text x="200" y="130" text-anchor="middle">Agent SDK</text>
+        <rect class="sdk" x="280" y="105" width="110" height="40" rx="5"/><text x="335" y="130" text-anchor="middle">Claude Code</text>
+        <line class="ln" x1="120" y1="125" x2="148" y2="125" marker-end="url(#a4)"/>
+        <line class="ln" x1="250" y1="125" x2="278" y2="125" marker-end="url(#a4)"/>
+        <text class="mono" x="335" y="166" text-anchor="middle">ANTHROPIC_BASE_URL</text>
+        <text class="sm" x="335" y="181" text-anchor="middle">picks the branch</text>
+
+        <path class="ln" d="M390,125 H430"/>
+        <path class="ln" d="M430,50 V200"/>
+        <line class="ln" x1="430" y1="50" x2="468" y2="50" marker-end="url(#a4)"/>
+        <line class="ln" x1="430" y1="125" x2="468" y2="125" marker-end="url(#a4)"/>
+        <line class="ln" x1="430" y1="200" x2="468" y2="200" marker-end="url(#a4)"/>
+
+        <text class="sm" x="470" y="22">default · supported</text>
+        <rect class="box" x="470" y="30" width="250" height="40" rx="5"/><text x="595" y="55" text-anchor="middle">Anthropic API (or Bedrock, Vertex)</text>
+        <line class="ln" x1="720" y1="50" x2="738" y2="50" marker-end="url(#a4)"/>
+        <rect class="box" x="740" y="30" width="110" height="40" rx="5"/><text class="b" x="795" y="55" text-anchor="middle">Claude</text>
+
+        <text class="sm" x="470" y="97">native Anthropic format · works, unsupported</text>
+        <rect class="box" x="470" y="105" width="250" height="40" rx="5"/><text x="595" y="130" text-anchor="middle">llama-server  (/v1/messages)</text>
+        <line class="ln" x1="720" y1="125" x2="738" y2="125" marker-end="url(#a4)"/>
+        <rect class="box" x="740" y="105" width="110" height="40" rx="5"/><text x="795" y="130" text-anchor="middle">Qwen / Gemma</text>
+
+        <text class="sm" x="470" y="172">translated · works, unsupported</text>
+        <rect class="box" x="470" y="180" width="120" height="40" rx="5"/><text x="530" y="205" text-anchor="middle">LiteLLM proxy</text>
+        <line class="ln" x1="590" y1="200" x2="608" y2="200" marker-end="url(#a4)"/>
+        <text class="sm" x="600" y="240" text-anchor="middle">OpenAI format</text>
+        <rect class="box" x="610" y="180" width="110" height="40" rx="5"/><text x="665" y="205" text-anchor="middle">vLLM</text>
+        <line class="ln" x1="720" y1="200" x2="738" y2="200" marker-end="url(#a4)"/>
+        <rect class="box" x="740" y="180" width="110" height="40" rx="5"/><text x="795" y="205" text-anchor="middle">Qwen / Gemma</text>
+      </svg>
+    </div>
+    <figcaption>Nothing in the harness changes between branches; only the environment does. Anthropic supports only the top branch. The other two work, but nobody tests them, and a Claude Code update can break them.</figcaption>
+  </figure>
+<pre><code>options = ClaudeAgentOptions(
+    model="qwen3-coder",                       <span class="cmt"># whatever name the server expects</span>
+    env={
+        "ANTHROPIC_BASE_URL": "http://localhost:8080", <span class="cmt"># no /v1: Claude Code appends /v1/messages</span>
+        "ANTHROPIC_AUTH_TOKEN": "local",           <span class="cmt"># any string the server accepts; skips login</span>
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qwen3-coder",  <span class="cmt"># background tasks use the small model</span>
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", <span class="cmt"># no updater, telemetry, error reports</span>
+    },
+)</code></pre>
+
+  <h3>What breaks or gets worse</h3>
+  <ul>
+    <li><strong>Tool-calling quality.</strong> The main risk. Claude Code sends a very large system prompt and many tool definitions, and expects long chains of correct tool calls. Large Qwen3-Coder does fairly well; small models lose track or send malformed arguments.</li>
+    <li><strong>Server-side tools.</strong> Web search and web fetch run on Anthropic's servers and stop working. Local tools (bash, files, MCP servers) work.</li>
+    <li><strong>Context size.</strong> The fixed prompt alone is tens of thousands of tokens. A 32K-context model runs out quickly.</li>
+    <li><strong>Prompt caching and extended thinking.</strong> These are Anthropic-specific and may be dropped or badly translated.</li>
+  </ul>
+
+  <h3>Running with no internet</h3>
+  <ol class="prose">
+    <li><strong>Install while online.</strong> The Agent SDK includes its own copy of Claude Code. Install it (or copy wheels and the npm cache over), then check it starts with no network.</li>
+    <li><strong>Use a dummy key, not a login.</strong> With <code>ANTHROPIC_AUTH_TOKEN</code> set, Claude Code doesn't try to log in.</li>
+    <li><strong>Turn off background traffic</strong> with <code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1</code>, or startup can hang on update and telemetry calls.</li>
+    <li><strong>Remove tools that need the internet</strong> (web search, web fetch, cloud MCP servers) so the model doesn't waste turns on them.</li>
+    <li><strong>Size the hardware.</strong> On a 128 GB machine such as a DGX Spark, Qwen3-Coder-30B-A3B fits easily. The 480B model needs well over 128 GB even at 4-bit.</li>
+    <li><strong>Test with the internet actually cut off</strong> (remove the default route, keep localhost and LAN). Hidden dependencies show up as a long hang at startup, not a clear error, so time the first response.</li>
+  </ol>
+  <p>If being model-neutral is a real requirement, especially with small local models, a harness designed for that (Pi, OpenClaw, or the OpenAI Agents SDK through LiteLLM) is a better base, since its prompts aren't tuned for Claude.</p>
+</section>
+
+<section id="formats">
+  <h2>Anthropic-compatible vs OpenAI-compatible endpoints</h2>
+  <p>Both are HTTP + JSON APIs that do the same job, but with different request and response formats, so a client written for one cannot talk to the other. The OpenAI format is the common one: vLLM, llama.cpp, Ollama, LM Studio and most hosted open-model providers serve it. The Anthropic format is less common and mostly exists so Claude Code and the Agent SDK can run against other models.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>OpenAI <code>/v1/chat/completions</code></th><th>Anthropic <code>/v1/messages</code></th></tr></thead>
+    <tbody>
+      <tr><th>Auth</th><td><code>Authorization: Bearer &lt;key&gt;</code></td><td><code>x-api-key</code>, plus a required <code>anthropic-version</code> header</td></tr>
+      <tr><th>System prompt</th><td>A message with <code>role: "system"</code></td><td>A separate top-level <code>system</code> field</td></tr>
+      <tr><th>Message content</th><td>Usually a plain string</td><td>A list of typed blocks: <code>text</code>, <code>image</code>, <code>tool_use</code>, <code>tool_result</code>, <code>thinking</code></td></tr>
+      <tr><th><code>max_tokens</code></th><td>Optional</td><td>Required</td></tr>
+      <tr><th>Tool call</th><td><code>tool_calls</code> array; <code>arguments</code> is a JSON <em>string</em></td><td>A <code>tool_use</code> block; <code>input</code> is a JSON <em>object</em></td></tr>
+      <tr><th>Tool result</th><td>A separate message with <code>role: "tool"</code></td><td>A <code>tool_result</code> block inside a <code>user</code> message</td></tr>
+      <tr><th>Why it stopped</th><td><code>finish_reason</code>: <code>stop</code>, <code>tool_calls</code>, <code>length</code></td><td><code>stop_reason</code>: <code>end_turn</code>, <code>tool_use</code>, <code>max_tokens</code></td></tr>
+      <tr><th>Streaming</th><td>Chunks of <code>choices[0].delta</code></td><td>Typed events: <code>message_start</code>, <code>content_block_delta</code>, <code>message_stop</code>…</td></tr>
+      <tr><th>Extras</th><td>Its own; the newer Responses API is a third format</td><td><code>cache_control</code>, <code>thinking</code> blocks, server tools</td></tr>
+    </tbody>
+  </table></div>
+  <div class="cols stack">
+    <div><h4>OpenAI: one tool call and its result</h4>
+<pre><code>{"role": "assistant", "content": null,
+ "tool_calls": [{"id": "call_1", "type": "function",
+   "function": {"name": "read_file",
+     "arguments": "{\"path\": \"main.c\"}"}}]}
+
+{"role": "tool", "tool_call_id": "call_1",
+ "content": "int main() {...}"}</code></pre></div>
+    <div><h4>Anthropic: the same exchange</h4>
+<pre><code>{"role": "assistant", "content": [
+  {"type": "text", "text": "Let me look."},
+  {"type": "tool_use", "id": "toolu_1",
+   "name": "read_file", "input": {"path": "main.c"}}]}
+
+{"role": "user", "content": [
+  {"type": "tool_result", "tool_use_id": "toolu_1",
+   "content": "int main() {...}"}]}</code></pre></div>
+  </div>
+  <p>Translating most of this is mechanical, and LiteLLM or claude-code-router do it reliably. The trouble is features with no equivalent on the other side: <code>cache_control</code> gets dropped (so the large prompt is reprocessed every turn, which is slow on local hardware), thinking blocks may be lost, and streaming differs the most, so translation bugs usually show up as broken streaming of tool calls. Anthropic also offers an OpenAI-compatible endpoint for Claude, with the same kind of limits in the other direction.</p>
+</section>
+
+<section id="servers">
+  <h2>Local servers and models</h2>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>llama.cpp <code>llama-server</code></th><th>vLLM</th></tr></thead>
+    <tbody>
+      <tr><th>Anthropic format</th><td>Built in at <code>/v1/messages</code> since Jan 2026. No proxy needed</td><td>OpenAI format (<code>/v1/chat/completions</code>, <code>/v1/responses</code>). Use LiteLLM in front. Newer versions may add <code>/v1/messages</code>; check with the request below</td></tr>
+      <tr><th>Tool calling</th><td><code>--jinja</code>, and a model file whose template supports tools</td><td><code>--enable-auto-tool-choice --tool-call-parser &lt;parser&gt;</code> (<code>qwen3_coder</code>, <code>gemma4</code>)</td></tr>
+      <tr><th>Install on ARM64 (DGX Spark)</th><td>Build from source with CUDA. Straightforward</td><td>NVIDIA's container. Heavier</td></tr>
+      <tr><th>Model files</th><td>GGUF, many quantization levels</td><td>Hugging Face weights, FP8, AWQ…</td></tr>
+      <tr><th>Concurrent requests</th><td>Fine for one user</td><td>Much higher throughput</td></tr>
+      <tr><th>Best for</th><td>One person, one harness. One fewer moving part</td><td>Many parallel subagents or a shared server</td></tr>
+    </tbody>
+  </table></div>
+<pre><code>llama-server -m Qwen3-Coder-30B-A3B-Instruct-Q8_0.gguf --jinja -c 65536 -ngl 99 --host 0.0.0.0 --port 8080
+<span class="cmt"># -m with a file on disk works offline; -hf downloads. Leave -c well above Claude Code's fixed prompt.</span>
+
+<span class="cmt"># Does a server have the Anthropic endpoint? A 404 means OpenAI format only.</span>
+curl -s localhost:8000/v1/messages -H 'content-type: application/json' \
+  -d '{"model":"&lt;model&gt;","max_tokens":50,"messages":[{"role":"user","content":"hi"}]}'</code></pre>
+
+  <h3>Qwen or Gemma for an Agent SDK harness</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Model</th><th>Fits a 128 GB DGX Spark?</th><th>For Claude Code-style agent loops</th></tr></thead>
+    <tbody>
+      <tr><th>Qwen3-Coder-30B-A3B</th><td>Yes, easily</td><td>First choice. Trained for agentic coding with long tool-call chains</td></tr>
+      <tr><th>Qwen3-Coder-480B</th><td>No, even at 4-bit</td><td>Strongest open option; hosted (Alibaba Model Studio has an Anthropic-compatible endpoint)</td></tr>
+      <tr><th>Gemma 4 31B (dense)</th><td>Yes (NVIDIA forum has Spark benchmarks)</td><td>Best Gemma option. General model with built-in tool calling, not tuned for this workload</td></tr>
+      <tr><th>Gemma 4 26B (MoE)</th><td>Yes, easily</td><td>Faster; compare with the 31B</td></tr>
+      <tr><th>Gemma 4 E2B / E4B</th><td>Yes, and phones or edge boards</td><td>Too small for Claude Code's prompt and tool chains. Good on-device</td></tr>
+      <tr><th>FunctionGemma (270M)</th><td>Yes</td><td>No. Made for single function calls on edge devices</td></tr>
+    </tbody>
+  </table></div>
+  <p>Gemma 4 (released 2 April 2026) uses its own tool-call format with special tokens. Use a recent vLLM or llama.cpp: tool calling through the <code>gemma4</code> parser did not work at launch and was fixed soon after, and Google later released updated chat templates focused on tool calling. Once a server and proxy are running, switching models is one setting, so run your real tasks on both families and compare.</p>
+</section>
+
+<!-- ============ PART 3 ============ -->
+<section id="questions" class="part">
+    <h2>Seven questions that decide it</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Question</th><th class="api">Points to the Messages API</th><th class="sdk">Points to the Agent SDK</th></tr></thead>
+    <tbody>
+      <tr><th>1. What does the agent act on?</th><td class="api">Your app's own APIs, data, devices</td><td class="sdk">Files, a shell, code, the web</td></tr>
+      <tr><th>2. Where does it run?</th><td class="api">Inside an existing service, on edge or embedded hardware, tight containers</td><td class="sdk">A workstation, server, CI runner or normal container that can run Claude Code</td></tr>
+      <tr><th>3. Who uses it?</th><td class="api">Many users, conversations stored in your database</td><td class="sdk">One operator, or jobs nobody watches</td></tr>
+      <tr><th>4. Which models?</th><td class="api">Several providers or local models</td><td class="sdk">Claude (others through a proxy, unsupported)</td></tr>
+      <tr><th>5. How do approvals work?</th><td class="api">Later, by someone else, stored (cards, tickets)</td><td class="sdk">Live, while the session runs (<code>canUseTool</code>, hooks)</td></tr>
+      <tr><th>6. How long and open-ended?</th><td class="api">Short, bounded turns</td><td class="sdk">Many steps, compaction, subagents</td></tr>
+      <tr><th>7. Token and latency budget?</th><td class="api">You control every token (small models, voice, volume)</td><td class="sdk">Some overhead is fine</td></tr>
+    </tbody>
+  </table></div>
+  <p>The Agent SDK is Python and TypeScript only. The Messages API is plain HTTP, so it works from any language, including C on a board.</p>
+  <div class="key">
+    <div class="kh">Rule of thumb</div>
+    <p>Mostly right-column answers: use the Agent SDK. A firm left-column answer to <strong>question 2, 4 or 5</strong>: use the Messages API. Those three are hard to work around.</p>
+  </div>
+  <div class="cols">
+    <div>
+      <h4><span class="tag sdk">Agent SDK</span> fits</h4>
+      <ul>
+        <li>Coding or CI agents: fix failing tests, review PRs, triage issues</li>
+        <li>Ops or support agents that read logs and bundles and run diagnostics</li>
+        <li>Research and data jobs over files and folders</li>
+        <li>Internal tools for one team, Claude only</li>
+      </ul>
+    </div>
+    <div>
+      <h4><span class="tag api">Messages API</span> fits</h4>
+      <ul>
+        <li>An assistant inside a product</li>
+        <li>Extraction, classification, summarizing pipelines (often no loop)</li>
+        <li>Voice or real-time agents</li>
+        <li>Edge hardware, local models, customer-chosen models</li>
+      </ul>
+    </div>
+  </div>
+  <p><strong>In between.</strong> The <em>tool runner</em> when you'd pick the Messages API but only need a standard loop over your own tools with Claude. <em>Managed Agents</em> when you'd pick the Agent SDK but don't want to host the sandbox and an always-online cloud dependency is fine.</p>
+  <p><strong>Mixing is normal.</strong> Many projects use the Messages API for the product feature and the Agent SDK for internal tooling around it (support, CI, operations).</p>
+</section>
+
+<section id="case">
+  <h2>Case: an assistant embedded in a network appliance</h2>
+  <p>A worked case: an assistant embedded in a network-management appliance. It uses the Messages API with its own loop, and supports <code>anthropic</code>, <code>openai</code> and <code>openai-compatible</code> providers, including Gemma-4-E4B on the appliance's NPU through llama-server. The reason it fits is what happens between the model's tool request and the tool running.</p>
+  <figure>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 860 300" role="img" aria-label="The assistant's loop. The model asks for a tool. The assistant resolves device names to ids, checks scope, then branches. A read runs through the product's REST API behind a route guard and the result goes back to the model. A write is validated and becomes an approval card saved in the database, ending the turn. Later a person approves; the product's normal actions path applies approval rules, verifies and audits; then the conversation resumes with the model.">
+        <defs>
+          <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="box" x="10" y="60" width="140" height="44" rx="5"/><text x="80" y="80" text-anchor="middle">model asks</text><text x="80" y="96" text-anchor="middle">for a tool</text>
+        <rect class="api" x="180" y="60" width="120" height="44" rx="5"/><text x="240" y="80" text-anchor="middle">device name</text><text x="240" y="96" text-anchor="middle">→ id</text>
+        <rect class="api" x="330" y="60" width="110" height="44" rx="5"/><text x="385" y="87" text-anchor="middle">scope check</text>
+        <rect class="box" x="470" y="60" width="100" height="44" rx="5"/><text x="520" y="80" text-anchor="middle">read or</text><text x="520" y="96" text-anchor="middle">write?</text>
+        <rect class="box" x="610" y="60" width="240" height="44" rx="5"/><text x="730" y="80" text-anchor="middle">run via the product's REST API</text><text class="sm" x="730" y="96" text-anchor="middle">behind a route guard</text>
+        <line class="ln" x1="150" y1="82" x2="178" y2="82" marker-end="url(#a5)"/>
+        <line class="ln" x1="300" y1="82" x2="328" y2="82" marker-end="url(#a5)"/>
+        <line class="ln" x1="440" y1="82" x2="468" y2="82" marker-end="url(#a5)"/>
+        <line class="ln" x1="570" y1="82" x2="608" y2="82" marker-end="url(#a5)"/>
+        <text class="sm" x="589" y="74" text-anchor="middle">read</text>
+        <path class="ln" d="M730,60 V30 H80 V58" marker-end="url(#a5)"/>
+        <text class="sm" x="405" y="22" text-anchor="middle">result goes into the next model call</text>
+
+        <line class="ln" x1="520" y1="104" x2="520" y2="148" marker-end="url(#a5)"/>
+        <text class="sm" x="528" y="130">write</text>
+        <rect class="api" x="470" y="150" width="100" height="44" rx="5"/><text x="520" y="170" text-anchor="middle">validate</text><text x="520" y="186" text-anchor="middle">the write</text>
+        <line class="ln" x1="570" y1="172" x2="608" y2="172" marker-end="url(#a5)"/>
+        <rect class="api" x="610" y="150" width="240" height="44" rx="5"/><text x="730" y="170" text-anchor="middle">approval card saved in DB</text><text class="sm" x="730" y="186" text-anchor="middle">the turn ends here</text>
+        <line class="ln dash" x1="730" y1="194" x2="730" y2="238" marker-end="url(#a5)"/>
+        <text class="sm" x="738" y="220">hours later</text>
+        <rect class="box" x="610" y="240" width="240" height="44" rx="5"/><text x="730" y="267" text-anchor="middle">a person approves</text>
+        <line class="ln" x1="610" y1="262" x2="562" y2="262" marker-end="url(#a5)"/>
+        <rect class="box" x="250" y="240" width="310" height="44" rx="5"/><text x="405" y="260" text-anchor="middle">the product's actions path</text><text class="sm" x="405" y="276" text-anchor="middle">approval rules · verify on device · audit</text>
+        <line class="ln" x1="250" y1="262" x2="202" y2="262" marker-end="url(#a5)"/>
+        <rect class="box" x="10" y="240" width="190" height="44" rx="5"/><text x="105" y="260" text-anchor="middle">resume the</text><text x="105" y="276" text-anchor="middle">conversation</text>
+        <line class="ln" x1="80" y1="240" x2="80" y2="106" marker-end="url(#a5)"/>
+      </svg>
+    </div>
+    <figcaption>The tinted steps are the product's own rules between the model and execution. A ready-made loop either hides that gap or offers it only through hooks, and the write path deliberately stops the loop and resumes it in a later request.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>What the Agent SDK offers</th><th>The assistant's situation</th></tr></thead>
+    <tbody>
+      <tr><th>Ready-made loop, streaming, retries</th><td>It has its own loop, but most of it is product-specific rules you would write either way</td></tr>
+      <tr><th>Built-in bash, file, web tools</th><td>Not wanted. The assistant must not touch files or a shell; its tools are a curated set of REST calls behind a route guard</td></tr>
+      <tr><th>Compaction for long contexts</th><td>Not needed. Turns are short, with a small fixed cap on steps</td></tr>
+      <tr><th>Sessions saved to local files</th><td>Works against it. Conversations live in the product's database, shared by users, with audit records</td></tr>
+      <tr><th>Live permission callbacks</th><td>Doesn't match. Approvals are stored cards decided later, possibly by another person</td></tr>
+      <tr><th>Runs Claude Code as a subprocess</th><td>Heavy for an embedded ARM system-on-module running read-only containers next to the rest of the stack</td></tr>
+      <tr><th>Its own framing and tool definitions</th><td>Costly on the NPU: reading a fixed prompt of a few thousand tokens already takes several seconds, and the assistant orders its prompt so cached prefixes get reused</td></tr>
+      <tr><th>Claude (others unsupported)</th><td>Bring-your-own-model is a product feature. Other models would work through llama-server or LiteLLM, but each Claude Code update could break them in the field. A risk, not a hard block</td></tr>
+    </tbody>
+  </table></div>
+  <p>Where the Agent SDK would fit around such a product: an internal support agent that opens a support bundle, greps logs and writes a diagnosis; developer tooling, CI triage and release notes. Anything one engineer runs against Claude, without approval cards for other users.</p>
+</section>
+
+<!-- ============ PART 4 ============ -->
+<section id="platform" class="part">
+    <h2>An AI-first network operations platform</h2>
+  <p>The scenario: build from scratch a system that watches, manages and controls hundreds of network entities, hardware (switches, routers) and software (services, controllers), with AI agents as a first principle rather than an add-on.</p>
+
+  <h3>What to call it</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Term</th><th>Meaning</th><th>Fit</th></tr></thead>
+    <tbody>
+      <tr><th>NMS</th><td>Classic monitoring and configuration of network elements, covering FCAPS: fault, configuration, accounting, performance, security</td><td>Correct, sounds dated, leans toward hardware</td></tr>
+      <tr><th>OSS</th><td>Operations Support System: the telecom term for the full operations stack, network plus services</td><td>Good for telco and carrier audiences</td></tr>
+      <tr><th>Intent-based networking</th><td>State the outcome; the system works out and maintains the configuration</td><td>Describes the control model</td></tr>
+      <tr><th>AIOps</th><td>AI applied to IT operations: event correlation, root cause</td><td>Covers watching, not controlling</td></tr>
+      <tr><th>Autonomous networks</th><td>TM Forum framework with levels L0 (manual) to L5 (fully autonomous)</td><td>Closest to "AI-first from scratch"</td></tr>
+    </tbody>
+  </table></div>
+  <p>A descriptive name: <strong>an autonomous network operations platform</strong>. The TM Forum levels are worth borrowing even without the name, as a way to say how much the system may do on its own for each kind of action.</p>
+
+  <h3>The key design idea: AI decides, regular software watches</h3>
+  <p>Hundreds of entities send thousands of metrics and events a minute. Running a model on each is too slow, too expensive and too unpredictable. Deterministic software collects, thresholds, correlates, keeps the network model, enforces safety and applies changes. Agents handle judgment: what an incident means, diagnosis, planning changes, explaining, turning intent into a plan, answering people. Most of the design work is the boundary between the two.</p>
+
+  <figure>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 860 350" role="img" aria-label="Layered platform. Adapters at the bottom feed readings up to Observe, which correlates telemetry, events and logs into incidents for the Agents layer. Agents send proposals down to Act, the only write path: plan, policy check, dry run, approval, apply, verify, roll back, audit. Act sends changes down to the adapters. A network model on the right is queried by agents and act. Interfaces at the top send questions and intents to the agents. Only the agents layer is LLM judgment; the rest is deterministic.">
+        <defs>
+          <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="box" x="10" y="10" width="840" height="44" rx="5"/>
+        <text class="b" x="24" y="37">Interfaces</text>
+        <text x="430" y="37" text-anchor="middle">UI · chat assistant · REST API · MCP server for outside AIs</text>
+
+        <line class="ln" x1="350" y1="54" x2="350" y2="82" marker-end="url(#a6)"/>
+        <text class="sm" x="358" y="73">questions, intents</text>
+
+        <rect class="judg" x="10" y="84" width="680" height="64" rx="5"/>
+        <text class="b tjudg" x="24" y="108">Agents</text>
+        <text class="sm tjudg" x="24" y="126">LLM judgment</text>
+        <text x="400" y="108" text-anchor="middle">triage · diagnosis · change planner · drift auditor · assistant</text>
+        <text class="sm" x="400" y="128" text-anchor="middle">work queue · budgets · model routing (small/local ↔ large)</text>
+
+        <line class="ln" x1="175" y1="178" x2="175" y2="150" marker-end="url(#a6)"/>
+        <text class="sm" x="183" y="168">incidents</text>
+        <line class="ln" x1="525" y1="148" x2="525" y2="176" marker-end="url(#a6)"/>
+        <text class="sm" x="533" y="168">proposals</text>
+
+        <rect class="box" x="10" y="178" width="330" height="80" rx="5"/>
+        <text class="b" x="24" y="200">Observe</text>
+        <text class="sm" x="326" y="200" text-anchor="end">deterministic</text>
+        <text x="175" y="226" text-anchor="middle">telemetry · events · logs</text>
+        <text x="175" y="246" text-anchor="middle">→ correlate → incidents</text>
+
+        <rect class="box" x="360" y="178" width="330" height="80" rx="5"/>
+        <text class="b" x="374" y="200">Act: the only write path</text>
+        <text class="sm" x="676" y="200" text-anchor="end">deterministic</text>
+        <text x="525" y="226" text-anchor="middle">plan → policy → dry run → approval</text>
+        <text x="525" y="246" text-anchor="middle">→ apply → verify → roll back → audit</text>
+
+        <rect class="box" x="720" y="84" width="130" height="174" rx="5"/>
+        <text class="b" x="785" y="108" text-anchor="middle">Network model</text>
+        <text class="sm" x="785" y="132" text-anchor="middle">entities</text>
+        <text class="sm" x="785" y="148" text-anchor="middle">relationships</text>
+        <text class="sm" x="785" y="164" text-anchor="middle">dependencies</text>
+        <text class="sm" x="785" y="180" text-anchor="middle">capabilities</text>
+        <text class="sm" x="785" y="196" text-anchor="middle">risk per action</text>
+        <text class="sm" x="785" y="226" text-anchor="middle">queried by</text>
+        <text class="sm" x="785" y="242" text-anchor="middle">agents and Act</text>
+        <line class="ln" x1="690" y1="116" x2="718" y2="116" marker-start="url(#a6)" marker-end="url(#a6)"/>
+        <line class="ln" x1="690" y1="218" x2="718" y2="218" marker-start="url(#a6)" marker-end="url(#a6)"/>
+
+        <line class="ln" x1="175" y1="292" x2="175" y2="260" marker-end="url(#a6)"/>
+        <text class="sm" x="183" y="280">readings</text>
+        <line class="ln" x1="525" y1="258" x2="525" y2="290" marker-end="url(#a6)"/>
+        <text class="sm" x="533" y="280">changes</text>
+
+        <rect class="box" x="10" y="292" width="840" height="44" rx="5"/>
+        <text class="b" x="24" y="319">Adapters</text>
+        <text x="430" y="319" text-anchor="middle">SNMP · NETCONF/YANG · gNMI · REST · SSH/CLI · Kubernetes · cloud APIs</text>
+      </svg>
+    </div>
+    <figcaption>Only the agents layer is model judgment. Agents never touch an entity directly: they receive incidents from Observe and send proposals to Act, which is the single path every change takes, whoever proposes it.</figcaption>
+  </figure>
+
+  <h3>Choices that make it AI-first</h3>
+  <ol class="prose">
+    <li><strong>Entities describe themselves.</strong> Each adapter declares the entity's operations with typed arguments and a risk level. Agents use a small set of generic, task-level tools ("find entities", "read state", "propose change") and look up what's available, instead of thousands of hand-written tools in the prompt.</li>
+    <li><strong>One write path; agents never touch devices.</strong> Every change, from an agent, a person or a script, goes through plan, check, approve, apply, verify, roll back. The approval-card pattern from the embedded assistant above makes the backbone.</li>
+    <li><strong>Autonomy is a setting per kind of action.</strong> Reads are free, a port description runs on its own, disabling a port needs an operator, a fleet-wide firmware upgrade needs an admin and a change window. Raise levels as the system earns trust.</li>
+    <li><strong>Agent work survives restarts.</strong> A change can wait hours for approval or across a reboot. Use durable workflows that save state and resume (Temporal or similar), not loops held in memory.</li>
+    <li><strong>Models chosen per task.</strong> Small or local for routine triage and summaries, large for hard diagnosis and planning. On-premises customers may make local models a requirement.</li>
+    <li><strong>Evaluation and replay built in.</strong> Record incidents and agent runs; replay them against new models and prompts before rolling those out.</li>
+    <li><strong>Start with one agent and good tools.</strong> Split into several only when context grows too large or permissions need to differ.</li>
+  </ol>
+
+  <h3>Which harness for which part</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Part</th><th>Answers to the seven questions</th><th>Choice</th></tr></thead>
+    <tbody>
+      <tr><th>Core agents: triage, change planning, assistant</th><td>Act on the platform's own APIs; many users; approvals later and stored; may run on-premises with local models; many runs, so cost and latency matter</td><td class="api"><span class="tag api">Messages API</span> with your own harness on durable workflows</td></tr>
+      <tr><th>Deep investigation</th><td>"Find out why the camera VLAN is flapping": pull logs, write a script to analyze a capture, compare configs. Engineer-at-a-terminal work, one at a time</td><td class="sdk"><span class="tag sdk">Agent SDK</span> in a sandboxed worker, reaching the platform only through its tools</td></tr>
+      <tr><th>Developer and ops tooling</th><td>Internal, Claude only is fine</td><td class="sdk"><span class="tag sdk">Agent SDK / Claude Code</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>At this size the core harness is your own agent framework: loop, workflow engine, write path, model routing, evals. That is the product's core, and owning it is what lets you meet requirements like no internet, any model and auditable approvals.</p>
+</section>
+
+<section id="deploy">
+  <h2>Deployment: where it runs and what it can reach</h2>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Cloud service (you host)</th><th>Hybrid</th><th>On-premises, with internet</th><th>Air-gapped</th></tr></thead>
+    <tbody>
+      <tr><th>What it is</th><td>Your cloud runs everything; sites connect to it</td><td>A collector on site watches and changes; agents run in your cloud</td><td>Customer runs everything in their data center; outbound internet allowed</td><td>Customer runs everything; nothing leaves the site</td></tr>
+      <tr><th>Models</th><td>Anything</td><td>Cloud models; maybe a small local model on site as fallback</td><td>Claude via Anthropic API, or the customer's own AWS (Bedrock) or Google Cloud (Vertex) account</td><td>Open-weight only (Qwen, Gemma…) on the customer's GPUs</td></tr>
+      <tr><th>Agent SDK</th><td class="sdk">Fits well for investigation workers in sandboxes</td><td class="sdk">Fits on the cloud side</td><td class="sdk">Fits if the customer accepts Claude</td><td class="api">Only via the unsupported proxy setup. Treat as unavailable</td></tr>
+      <tr><th>Managed Agents</th><td>Possible, for data you've exported to it</td><td>Possible on the cloud side</td><td>Rarely; its sandbox can't reach the customer's network</td><td>No</td></tr>
+      <tr><th>Design impact</th><td>Simplest. Strip secrets from configs before anything goes to a model</td><td>The on-site part must keep working when the link drops: watching and safety local, judgment remote</td><td>Customer data rules decide allowed model routes. Bedrock/Vertex often unlocks Claude where direct API calls are blocked</td><td>Design for weaker models: fewer, simpler tools, guided flows, more deterministic code. You also size and sell GPU hardware</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>Network customers often want on-premises or air-gapped.</strong> If either is on the roadmap, make the core harness model-neutral from the start. Adding it later is a rewrite.</li>
+    <li><strong>Bedrock and Vertex are a middle ground.</strong> Claude traffic stays inside the customer's own cloud account, which satisfies many security reviews that block outside AI services.</li>
+    <li><strong>Embedded or edge</strong> (an assistant on a system-on-module) is the extreme case of on-premises: the same rules plus tight memory and NPU limits.</li>
+  </ul>
+</section>
+
+<section id="operators">
+  <h2>Who operates it</h2>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Your own team</th><th>Customers' teams (product)</th><th>Managed service provider</th></tr></thead>
+    <tbody>
+      <tr><th>What it is</th><td>Your operations team runs your networks</td><td>You sell the platform; each customer's operators use it</td><td>You or a partner operate many customers' networks from one console</td></tr>
+      <tr><th>Users</th><td>Experts; can read raw tool output</td><td>Mixed skill. Every answer and change must be explained</td><td>Experts working across many customers at once</td></tr>
+      <tr><th>Models</th><td>Claude only is fine</td><td>Customers choose: own keys, own cloud account, local</td><td>Usually your choice; some customers will demand theirs</td></tr>
+      <tr><th>Autonomy defaults</th><td>Can start bolder; you own the risk</td><td>Start conservative; each customer sets its levels</td><td>Per-customer policies, set by contract</td></tr>
+      <tr><th>Agent SDK</th><td class="sdk">Usable widely, even for some core agents</td><td class="api">Narrowly. Claude Code updates on their own schedule are a support risk in a released product</td><td>For your operators' investigation tools, yes. For the customer-facing core, no</td></tr>
+      <tr><th>Special needs</th><td>Fast iteration</td><td>Pinned model versions, stable prompts across releases, agent traces in support bundles, who pays for model usage</td><td><strong>Strict separation between customers</strong>: context and tools limited to one customer, no shared memory unless deliberate, audit per customer</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><strong>A product needs reproducibility.</strong> When a customer reports "the assistant did X", you must replay exactly what happened: own the loop, store every step, pin model versions. That favors the Messages API.</li>
+    <li><strong>For a managed service provider, customer separation is the top risk.</strong> Enforce it in the tools layer (every tool limited to one customer), not with prompt instructions.</li>
+  </ul>
+</section>
+
+<section id="scale">
+  <h2>Scale and speed</h2>
+  <p>Two separate dials. Speed decides <em>where</em> the agent sits; scale decides how many agent runs you can afford and how they are organized.</p>
+  <figure>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 860 260" role="img" aria-label="Where the agent sits at three speeds. Seconds: an event fires a deterministic playbook that acts in under a second; an agent wrote that playbook in advance and a person approved it. Minutes: event, correlate, incident, agent, approval, action, with the agent in the path. Hours to days: a schedule starts a batch agent that produces a plan or report for review.">
+        <defs>
+          <marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="h" x="10" y="92">Seconds</text>
+        <rect class="judg" x="220" y="12" width="320" height="32" rx="5"/>
+        <text x="380" y="33" text-anchor="middle">agent, in advance</text>
+        <line class="ln dash" x1="380" y1="44" x2="380" y2="72" marker-end="url(#a7)"/>
+        <text class="sm" x="390" y="63">writes the playbook; a person approves it</text>
+        <rect class="box" x="110" y="74" width="90" height="34" rx="5"/><text x="155" y="96" text-anchor="middle">event</text>
+        <rect class="box" x="220" y="74" width="320" height="34" rx="5"/><text x="380" y="96" text-anchor="middle">deterministic playbook</text>
+        <rect class="box" x="680" y="74" width="100" height="34" rx="5"/><text x="730" y="96" text-anchor="middle">action</text>
+        <line class="ln" x1="200" y1="91" x2="218" y2="91" marker-end="url(#a7)"/>
+        <line class="ln" x1="540" y1="91" x2="678" y2="91" marker-end="url(#a7)"/>
+        <text class="sm" x="609" y="84" text-anchor="middle">acts in &lt; 1 s</text>
+
+        <text class="h" x="10" y="162">Minutes</text>
+        <rect class="box" x="110" y="144" width="90" height="34" rx="5"/><text x="155" y="166" text-anchor="middle">event</text>
+        <rect class="box" x="220" y="144" width="100" height="34" rx="5"/><text x="270" y="166" text-anchor="middle">correlate</text>
+        <rect class="box" x="340" y="144" width="90" height="34" rx="5"/><text x="385" y="166" text-anchor="middle">incident</text>
+        <rect class="judg" x="450" y="144" width="90" height="34" rx="5"/><text x="495" y="166" text-anchor="middle">agent</text>
+        <rect class="box" x="560" y="144" width="100" height="34" rx="5"/><text x="610" y="166" text-anchor="middle">approval</text>
+        <rect class="box" x="680" y="144" width="100" height="34" rx="5"/><text x="730" y="166" text-anchor="middle">action</text>
+        <line class="ln" x1="200" y1="161" x2="218" y2="161" marker-end="url(#a7)"/>
+        <line class="ln" x1="320" y1="161" x2="338" y2="161" marker-end="url(#a7)"/>
+        <line class="ln" x1="430" y1="161" x2="448" y2="161" marker-end="url(#a7)"/>
+        <line class="ln" x1="540" y1="161" x2="558" y2="161" marker-end="url(#a7)"/>
+        <line class="ln" x1="660" y1="161" x2="678" y2="161" marker-end="url(#a7)"/>
+
+        <text class="h" x="10" y="232">Hours–days</text>
+        <rect class="box" x="110" y="214" width="90" height="34" rx="5"/><text x="155" y="236" text-anchor="middle">schedule</text>
+        <rect class="judg" x="220" y="214" width="210" height="34" rx="5"/><text x="325" y="236" text-anchor="middle">agent, batch</text>
+        <rect class="box" x="450" y="214" width="210" height="34" rx="5"/><text x="555" y="236" text-anchor="middle">plan or report</text>
+        <rect class="box" x="680" y="214" width="100" height="34" rx="5"/><text x="730" y="236" text-anchor="middle">review</text>
+        <line class="ln" x1="200" y1="231" x2="218" y2="231" marker-end="url(#a7)"/>
+        <line class="ln" x1="430" y1="231" x2="448" y2="231" marker-end="url(#a7)"/>
+        <line class="ln" x1="660" y1="231" x2="678" y2="231" marker-end="url(#a7)"/>
+      </svg>
+    </div>
+    <figcaption>Anything that must happen in seconds is a procedure an agent prepared earlier, not an agent call. The agent is in the live path only where minutes are acceptable.</figcaption>
+  </figure>
+
+  <h3>Speed</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Seconds or less</th><th>Minutes</th><th>Hours to days</th></tr></thead>
+    <tbody>
+      <tr><th>Examples</th><td>Fail over a link, shut a flooding port, PoE overload</td><td>Triage an incident, diagnose, propose a fix</td><td>Capacity planning, compliance, firmware campaigns, reports</td></tr>
+      <tr><th>Where the agent sits</th><td>Not in the path. Deterministic code runs pre-approved procedures that agents wrote and improve ahead of time</td><td>In the path: one agent run per incident</td><td>Background, scheduled, can be large</td></tr>
+      <tr><th>Models</th><td>None at run time</td><td>Fast models; small or local for routine, larger for hard cases</td><td>Large models; discounted batch processing when nobody is waiting</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Scale</h3>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>One site, ~100s of entities</th><th>Many sites, ~1,000s</th><th>Large, 10,000s+ across regions</th></tr></thead>
+    <tbody>
+      <tr><th>Topology in context</th><td>Can fit as a summary</td><td>Never all of it; queried through tools</td><td>Query tools, plus agents working one site at a time</td></tr>
+      <tr><th>Event volume</th><td>Simple grouping is enough</td><td>Correlation essential: thousands of events become a few incidents</td><td>Layered correlation: per site, then across sites</td></tr>
+      <tr><th>Agent layout</th><td>One agent</td><td>One agent per incident, a work queue, concurrency limits</td><td>Per-site agents plus a global agent that sees only summaries</td></tr>
+      <tr><th>Cost and limits</th><td>Not an issue</td><td>Prompt caching matters; small models for high-volume steps</td><td>Model routing, caching, batching, per-customer budgets essential; API rate limits are a planning item</td></tr>
+      <tr><th>Agent SDK</th><td class="sdk">Fine</td><td>Each session is a heavy subprocess; fine at low concurrency</td><td class="api">Hard. Hundreds of concurrent Claude Code processes cost a lot of memory; plain API calls scale out more easily</td></tr>
+    </tbody>
+  </table></div>
+  <div class="key">
+    <div class="kh">Cost follows incidents, not entities</div>
+    <p>10,000 devices with good correlation may produce fewer agent runs than a noisy network of 500. Invest in correlation before agents.</p>
+  </div>
+</section>
+
+<section id="combine">
+  <h2>How the three combine</h2>
+  <p>The hardest constraint wins.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Combination</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><th>Air-gapped · sold to customers · seconds</th><td class="api">Fully your own harness on local models. Everything urgent is deterministic; agents work at minutes and hours only. No Agent SDK in the product</td></tr>
+      <tr><th>Cloud service · internal team · minutes</th><td class="sdk">The Agent SDK could run much of it, with the Messages API only where custom approval flows are needed</td></tr>
+      <tr><th>The embedded assistant today: edge/on-premises · sold to customers · one site · minutes</th><td class="api">Your own loop on the Messages API, which is where it is</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <ul>
+    <li><a href="https://huggingface.co/blog/ggml-org/anthropic-messages-api-in-llamacpp">New in llama.cpp: Anthropic Messages API</a> · <a href="https://github.com/ggml-org/llama.cpp/pull/17570">llama.cpp PR #17570</a></li>
+    <li><a href="https://vllm.ai/blog/2026-04-02-gemma4">Gemma 4 on vLLM</a> · <a href="https://docs.vllm.ai/projects/recipes/en/latest/Google/Gemma4.html">vLLM Gemma 4 recipe</a> · <a href="https://github.com/vllm-project/vllm/pull/38847">gemma4 parser fix</a> · <a href="https://github.com/vllm-project/vllm/issues/39468">reasoning output issue</a></li>
+    <li><a href="https://forums.developer.nvidia.com/t/gemma-4-31b-on-dgx-spark-runtime-fp8-benchmarks-single-dual-node-tp-2/365814">Gemma 4 31B on DGX Spark benchmarks</a> · <a href="https://blog.google/technology/developers/functiongemma/">FunctionGemma</a></li>
+    <li><a href="https://docs.ollama.com/api/anthropic-compatibility">Ollama Anthropic compatibility</a> · <a href="https://docs.nvidia.com/nemo/gym/model-server/anthropic-messages">NeMo Gym: Anthropic Messages (base URL note)</a></li>
+  </ul>
+</section>
+</main>
+</body>
+</html>
